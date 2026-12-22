@@ -62,6 +62,7 @@ On English text, with the rule for success fixed before each test ([details](exp
 * Stalks find parts of speech better than plain word pairs (70% against 63%), but not better than pairs that know left from right (72%).
 * The groups that `propose_groups` suggests are 96% right about parts of speech. Groups from sided pairs are as good.
 * Stalks do not see meaning clearly better than sided pairs, and pairs that look one word further do better than both.
+* The same holds for parsed sentences: single links between words find meaning better (28%) than the library's mix of links and stalks (26%).
 
 So use this library to build, see and explore sheaves of graphs, not to get better word classes than simple counts give.
 

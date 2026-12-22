@@ -31,10 +31,16 @@ def main():
     scores = task.judge(methods)
     differences = report['library on trees minus'] = {
         other: task.compare(scores, 'library on trees', other) for other in methods if other != 'library on trees'}
-    links, far = differences['tree links'], differences['two words each side']
-    won = [d['gain'] >= MARGIN and d['low'] > 0 for d in (links, far)]
+    against = differences['tree links'], differences['two words each side']
+    won = [d['gain'] >= MARGIN and d['low'] > 0 for d in against]
     report['verdict'] = ('pass' if all(won) else 'help' if won[0] else
-                         'fail' if links['high'] < MARGIN else 'undecided')
+                         'fail' if against[0]['high'] < MARGIN else 'undecided')
+    # Added after the verdict, to see where the difference comes from: links and whole places
+    # mixed in several shares, with each weighting
+    report['share of whole places, 5 nearest'] = {
+        weight: {str(share): run.macro(task.judge({'': [(1 - share) * links + share * places]})[''], task.categories)
+                 for share in (0, .1, .25, .5, .75, 1)}
+        for weight, links, places in zip(run.WEIGHTS, methods['tree links'], methods['stalk on trees'])}
     print(json.dumps(report, indent=1))
     (run.HERE / 'trees.json').write_text(json.dumps(report, indent=2) + '\n')
 

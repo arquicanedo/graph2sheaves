@@ -248,3 +248,36 @@ uv pip install --python /tmp/spacy/bin/python spacy scipy networkx \
 PYTHONPATH=. /tmp/spacy/bin/python experiments/word_classes/parse.py     # once, writes to data/
 uv run --with scipy python experiments/word_classes/trees.py
 ```
+
+## Result (22 December 2026): fail
+
+| Method | 1 nearest | **5 nearest** | 10 nearest |
+|---|---|---|---|
+| **library on trees** | 31.2% | **25.5%** | 22.9% |
+| tree links | 34.5% | **28.0%** | 24.7% |
+| two words each side | 33.3% | **27.8%** | 24.0% |
+| stalk on trees | 25.3% | 20.3% | 17.1% |
+| library on word order | 31.1% | 24.6% | 21.6% |
+| pairs, sided | 27.8% | 23.6% | 21.0% |
+
+`library on trees` minus `tree links`: -2.4 points (-3.5 to -1.3). Minus `two words each side`: -2.3
+(-3.4 to -1.2).
+
+- Trees do help: single links go from 23.6% on word order to 28.0%.
+- Simply looking two words each way does as well as the trees, without a parser.
+- The library loses by mixing in as much whole place as single links.
+
+**Added after the verdict**, to find where the loss comes from. The weighting is not the cause: PPMI is
+also the best one for tree links. The share of whole places in the mix is:
+
+| Share of whole places | 0 | 10% | 25% | 50% (library) | 75% | 100% |
+|---|---|---|---|---|---|---|
+| 5 nearest, PPMI | 28.0% | 29.2% | 28.9% | 25.5% | 23.3% | 20.3% |
+
+So a small share adds up to 1.3 points. That is still under the 2 required, and it is the best of several
+shares chosen after seeing the scores, so it is a hint and not a result.
+
+By the rule, trees learned from the text itself were not tried. What remains open is size: whole places
+repeat less often than links, Brown has 1.2 million words, and the paper speaks of 10 million sentences.
+
+The numbers are in `trees.json`.
