@@ -64,6 +64,7 @@ On English text, with the rule for success fixed before each test ([details](exp
 * Stalks do not see meaning clearly better than sided pairs, and pairs that look one word further do better than both.
 * The same holds for parsed sentences: single links between words find meaning better (28%) than the library's mix of links and stalks (26%).
 * With a vector from BERT for each use of a word, `propose_split` divides a stalk by sense: 79% right on nouns with two known senses, where chance gives 56%. The knowledge is BERT's. The sheaf holds the uses, splits them and shows them ([demo](experiments/word_senses)).
+* Cutting a stalk this way makes the base graph better at guessing the kind of a hidden neighbour: 56% right of two, where the uncut graph gets 50% and a perfect cut of two unrelated nouns also gets 56%. BERT's vectors without a graph do slightly better, at 57% ([test](experiments/cut_graph)).
 
 ![The 33 uses of the word fly in the Brown corpus, in three clusters](experiments/word_senses/stalk_of_fly.png)
 

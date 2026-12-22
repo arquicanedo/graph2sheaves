@@ -1,0 +1,126 @@
+{
+ "settings": {
+  "uncut": "('uncut', 100)",
+  "BERT": "(('BERT', 12), 100, 100)",
+  "nearby words": "(('nearby words', 24), 100, 1000)",
+  "random": "(('random', 24), 100, 100000)",
+  "nearest": "(('nearest', 20), 100, 100)"
+ },
+ "half used to choose the settings": {
+  "nouns": 83,
+  "hidden words": 15681,
+  "bits per hidden word": {
+   "uncut": 4.7,
+   "BERT": 4.663,
+   "nearby words": 4.699,
+   "random": 4.7,
+   "nearest": 4.648
+  },
+  "right of two": {
+   "uncut": 0.5,
+   "BERT": 0.559,
+   "nearby words": 0.5119,
+   "random": 0.5008,
+   "nearest": 0.5792
+  },
+  "share of hidden words linked in the uncut graph": 0.969,
+  "bits, linked hidden words only": {
+   "uncut": 4.583,
+   "BERT": 4.537,
+   "nearby words": 4.582,
+   "random": 4.583,
+   "nearest": 4.516
+  },
+  "bits saved, BERT cut over uncut": [
+   0.0365,
+   0.0275,
+   0.0458
+  ],
+  "bits saved, BERT cut over random cut": [
+   0.0365,
+   0.0275,
+   0.0462
+  ],
+  "bits saved, BERT cut over nearby-words cut": [
+   0.0362,
+   0.0267,
+   0.0451
+  ],
+  "bits saved, BERT cut over nearest uses": [
+   -0.0146,
+   -0.0215,
+   -0.0074
+  ],
+  "nouns where the BERT cut saves bits": 66,
+  "by number of pieces, saved over uncut": {
+   "2": 0.0094,
+   "3": 0.0213,
+   "4": 0.0272,
+   "6": 0.0288,
+   "8": 0.0338,
+   "12": 0.0365,
+   "16": 0.0347,
+   "24": 0.0339,
+   "32": 0.033
+  }
+ },
+ "unseen half": {
+  "nouns": 83,
+  "hidden words": 14280,
+  "bits per hidden word": {
+   "uncut": 4.664,
+   "BERT": 4.633,
+   "nearby words": 4.663,
+   "random": 4.664,
+   "nearest": 4.618
+  },
+  "right of two": {
+   "uncut": 0.5,
+   "BERT": 0.5594,
+   "nearby words": 0.5117,
+   "random": 0.5024,
+   "nearest": 0.5694
+  },
+  "share of hidden words linked in the uncut graph": 0.965,
+  "bits, linked hidden words only": {
+   "uncut": 4.539,
+   "BERT": 4.497,
+   "nearby words": 4.538,
+   "random": 4.539,
+   "nearest": 4.474
+  },
+  "bits saved, BERT cut over uncut": [
+   0.0308,
+   0.0225,
+   0.0394
+  ],
+  "bits saved, BERT cut over random cut": [
+   0.0308,
+   0.0219,
+   0.0395
+  ],
+  "bits saved, BERT cut over nearby-words cut": [
+   0.0305,
+   0.0222,
+   0.0388
+  ],
+  "bits saved, BERT cut over nearest uses": [
+   -0.0154,
+   -0.0228,
+   -0.0084
+  ],
+  "nouns where the BERT cut saves bits": 59,
+  "by number of pieces, saved over uncut": {
+   "2": 0.0079,
+   "3": 0.0178,
+   "4": 0.0206,
+   "6": 0.0271,
+   "8": 0.0282,
+   "12": 0.0308,
+   "16": 0.0312,
+   "24": 0.0289,
+   "32": 0.0281
+  }
+ },
+ "verdict": "pass"
+}

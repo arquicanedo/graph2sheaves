@@ -1,0 +1,24 @@
+{
+ "half used to choose the settings": {
+  "pairs of nouns": 41,
+  "bits, blended": 12.968,
+  "bits, cut": 12.946,
+  "bits saved": [
+   0.0226,
+   0.014,
+   0.0317
+  ],
+  "right of two, cut": 0.528
+ },
+ "unseen half": {
+  "pairs of nouns": 41,
+  "bits, blended": 13.03,
+  "bits, cut": 13.011,
+  "bits saved": [
+   0.0187,
+   0.0113,
+   0.0266
+  ],
+  "right of two, cut": 0.5251
+ }
+}

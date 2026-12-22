@@ -50,3 +50,43 @@ uv run --with scipy python experiments/cut_graph/control.py --unseen
 uv run --with scipy python experiments/cut_graph/predict.py --unseen
 uv run --with scipy python experiments/cut_graph/related.py
 ```
+
+## Result (22 December 2026): the cut helps, and the graph is not needed for this
+
+On the 83 unseen nouns, 14,280 hidden words:
+
+| | Bits per hidden kind | Right of two |
+|---|---|---|
+| Uncut graph | 4.664 | 50.0% |
+| Pieces at random | 4.664 | 50.2% |
+| Pieces from nearby words | 4.663 | 51.2% |
+| **Pieces from BERT** | **4.633** | **55.9%** |
+| Nearest uses, no pieces | 4.618 | 56.9% |
+| *Control: two different nouns, cut perfectly* | *4.721 to 4.687* | *56.4%* |
+
+1. **It helps.** The BERT cut saves 0.031 bits over the uncut graph (0.023 to 0.039), and as much over the
+   other two cuts. It saves bits for 59 of the 83 nouns.
+2. **It matters**, by the rule: the control saves 0.034 bits. Both are small, since one noun says little
+   about the words around it.
+3. **The graph is not needed for this.** The nearest uses save 0.015 bits more (0.008 to 0.023). Pieces are a
+   summary of the vectors, and lose a little. What they give in return is a graph that can be read.
+
+The best setting was 12 pieces, not one for each sense. Two pieces save 0.008 bits and three 0.018 (with the
+trust in small counts chosen on these same nouns, which flatters them a little). So the pieces that help are
+finer than the senses of a dictionary, closer to subjects or habits of use.
+
+Guessing the word itself (`--words`) ends the same way: 0.022 bits saved, 51.6% right of two.
+
+## How the pieces relate: `fly`
+`related.py` cuts `fly` in three, as in `../word_senses`, with each word linked to the next.
+
+| Pieces | Links to the same neighbours | If filled at random | Closeness of mean vectors |
+|---|---|---|---|
+| through the air, insect or tool | 16% | 28% | 0.72 |
+| insect or tool, baseball | 11% | 20% | 0.62 |
+| through the air, baseball | 6% | 21% | 0.45 |
+
+- They have no seed in common, and gluing them gives back the uncut graph exactly.
+- None is linked to another directly: no sentence of Brown holds two of them side by side.
+- They meet only through neighbours, and those are `.`, `a`, `in`, `the` and `would`.
+- Both measures put them in the same order. With 33 uses, this is an illustration and not a result.
