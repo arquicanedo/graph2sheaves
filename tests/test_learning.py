@@ -52,6 +52,13 @@ def test_connectors_must_occur_together():
     assert sorted(sorted(g) for g in group_shapes(shapes, min_count=1)) == [['w', 'z'], ['x', 'y']]
 
 
+def test_single_connectors_count_when_no_whole_place_is_shared():
+    shapes = {'a': Counter({('left', 'p'): 5}), 'b': Counter({('left', 'q'): 5}), 'c': Counter({('r', 's'): 5})}
+    S = shape_similarity(shapes)
+    assert S[0, 1] > 0
+    assert S[0, 2] == 0
+
+
 def test_surest_group_comes_first():
     shapes = {'a': Counter({(1,): 9, (2,): 9}), 'b': Counter({(1,): 9, (2,): 9}),
               'c': Counter({(3,): 9, (4,): 9}), 'd': Counter({(3,): 9, (5,): 9}), 'e': Counter({(4,): 9, (5,): 9})}

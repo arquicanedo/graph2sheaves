@@ -124,3 +124,19 @@ method but not these settings.
 uv run --with scipy python experiments/word_classes/grouping.py            # first half only
 uv run --with scipy python experiments/word_classes/grouping.py --unseen
 ```
+
+## Result (22 December 2026): pass
+
+| | Right | Words in a group | Groups | Largest |
+|---|---|---|---|---|
+| **Unseen half (998 words)** | **96.3%** | **51%** | 187 | 14 |
+| Sided pairs, same coverage | 96.4% | 51% | 102 | 38 |
+| Shuffled tags | 39% | 51% | 187 | 14 |
+
+- The groups are right, and often finer than parts of speech: {minutes, feet, inches, miles, months},
+  {could, can, would, may}, {hands, arm, lips, chest, head, eyes}.
+- Stalks are **not** more often right than sided pairs here. They make smaller groups, and nothing in
+  this test says whether smaller is better: the tags only know parts of speech.
+- Adjectives and adverbs are the weakest large classes, 85% and 87%. Sided pairs get 65% and 81%.
+
+The numbers are in `grouping.json`.

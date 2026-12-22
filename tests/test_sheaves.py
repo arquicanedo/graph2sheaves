@@ -425,6 +425,15 @@ def test_open_connector_projects_with_the_seed_it_names():
     assert edges(sheaf.pierce_all_sections()) == {frozenset(('the', 'animal')), frozenset(('animal', 'sound'))}
 
 
+def test_pierce_similar_rejects_what_is_not_in_the_sheaf():
+    sheaf = text_sheaf(['a b'])
+    with pytest.raises(ValueError):
+        sheaf.pierce_similar('x', [('a', section_from_text('a b'))])
+    with pytest.raises(ValueError):
+        sheaf.pierce_similar('x', [('z', sheaf.sections[0])])
+    assert not sheaf.stalks
+
+
 def test_one_word_can_project_to_two_points():
     sheaf = text_sheaf(['a fly landed', 'birds fly south'])
     insect, verb = sheaf.sections
