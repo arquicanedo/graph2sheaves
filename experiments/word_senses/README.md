@@ -10,6 +10,17 @@ proposes the pieces (`propose_split`), sends each to its own point (`pierce_simi
 All 33 uses of `fly` in the Brown corpus, in 3 pieces. The number of pieces was chosen, and their names
 given, after reading them.
 
+![The 33 uses of fly, in three clusters](stalk_of_fly.png)
+
+- In two pieces, the split is exactly verb (18) and noun (15), though nobody gave it grammar.
+- In three, the 5 baseball uses (`fly ball`, `pop fly`, `sacrifice fly`) stand alone.
+- The other 10 nouns stay together: 3 insects, 3 `fly cutter` tools, and trousers, a tent and others. There
+  are too few of each.
+
+Each piece then gets its own point in the base space:
+
+![The base space around fly, with a point for each piece](fly_split.png)
+
 ## Check, on nouns chosen by a rule
 One word proves little, so the split is also graded with SemCor, a part of Brown where people marked the
 sense of each word. The nouns are all those whose two commonest categories of meaning in WordNet are both
@@ -34,3 +45,28 @@ uv pip install --python /tmp/bert/bin/python torch transformers scipy networkx
 uv run --with scipy --with matplotlib python experiments/word_senses/demo.py
 uv run --with scipy python experiments/word_senses/check.py --unseen
 ```
+
+To see how much depends on uses that come from the same text (added after the result):
+```
+uv run --with scipy python experiments/word_senses/same_text.py
+```
+
+## Result (22 December 2026): pass
+
+On the 83 unseen nouns, the share of uses in the right piece was:
+
+| | Right |
+|---|---|
+| **BERT vectors** | **78.5%** |
+| Nearby words | 59.1% |
+| Shuffled senses | 55.8% |
+
+BERT minus nearby words: +19.4 points (+16.5 to +22.2). 24 nouns are at least 90% right, such as `head`,
+`figure`, `bank` and `plane`. 13 are under 60%, such as `fact`, `purpose`, `problem` and `voice`, whose two
+senses are close.
+
+**Part of this is the text and not the meaning.** Uses from one text tend to share a sense, and also a
+subject. With at most one use per text, 44 nouns have enough uses, and BERT gets 71.6%, nearby words 58.1%
+and shuffled senses 57.6%. The gain is smaller but stays.
+
+This is BERT's knowledge, seen through a sheaf. That such vectors separate senses was known before.

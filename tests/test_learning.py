@@ -149,12 +149,13 @@ def test_seeds_over_a_point_include_each_occurrence():
     assert sheaf.seeds_over('z') == []
 
 
-@pytest.mark.parametrize('vectors, pieces', [([[1, 0]], 2), (FLY_VECTORS, 5), (FLY_VECTORS, 0)])
+@pytest.mark.parametrize('vectors, pieces', [([[1, 0]], 1), (FLY_VECTORS + [[1, 1]], 2), (FLY_VECTORS, 5), (FLY_VECTORS, 0)])
 def test_bad_splits(vectors, pieces):
     with pytest.raises(ValueError):
         text_sheaf(FLIES).propose_split('fly', vectors, pieces)
 
 
 def test_split_in_one_piece_and_zero_vectors():
+    assert len(text_sheaf(['a fly']).propose_split('fly', [[1, 0]], 1)) == 1
     assert len(text_sheaf(FLIES).propose_split('fly', FLY_VECTORS, 1)) == 1
     assert len(text_sheaf(FLIES).propose_split('fly', [[0, 0], [0, 0], [1, 0], [1, 0]])) == 2
