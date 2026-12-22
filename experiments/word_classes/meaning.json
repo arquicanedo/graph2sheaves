@@ -1,0 +1,129 @@
+{
+  "judged words": 1795,
+  "chance": 0.06048671818508407,
+  "scores": {
+    "1 nearest": {
+      "library": 0.31119851635597173,
+      "pairs, sided": 0.27849386331875875,
+      "pairs": 0.24139950958494966,
+      "stalk, sided": 0.2655784546187272,
+      "two words each side": 0.3331893708970103,
+      "five words each side": 0.26867607842675645
+    },
+    "5 nearest": {
+      "library": 0.24554774894102357,
+      "pairs, sided": 0.2362233881418042,
+      "pairs": 0.21408263045981488,
+      "stalk, sided": 0.20944065320052607,
+      "two words each side": 0.2784996752324203,
+      "five words each side": 0.24331325998967296
+    },
+    "10 nearest": {
+      "library": 0.2161586923599102,
+      "pairs, sided": 0.2104745450423884,
+      "pairs": 0.1950239993638198,
+      "stalk, sided": 0.1813757397884829,
+      "two words each side": 0.24001095727081867,
+      "five words each side": 0.21970262164390852
+    }
+  },
+  "library minus pairs, sided": {
+    "gain": 0.009324360799219361,
+    "low": -0.0003897449590681297,
+    "high": 0.018017822213897538
+  },
+  "by category": {
+    "library": {
+      "noun.act": 0.18699186991869918,
+      "noun.animal": 0.03076923076923077,
+      "noun.artifact": 0.3037037037037037,
+      "noun.attribute": 0.20625,
+      "noun.body": 0.5897435897435899,
+      "noun.cognition": 0.31811023622047246,
+      "noun.communication": 0.19310344827586207,
+      "noun.event": 0.03636363636363637,
+      "noun.food": 0.18666666666666668,
+      "noun.group": 0.27358490566037735,
+      "noun.location": 0.45063291139240497,
+      "noun.object": 0.17058823529411768,
+      "noun.person": 0.5222222222222223,
+      "noun.phenomenon": 0.11250000000000002,
+      "noun.possession": 0.16774193548387098,
+      "noun.quantity": 0.256,
+      "noun.relation": 0.15,
+      "noun.state": 0.1347826086956522,
+      "noun.substance": 0.19333333333333336,
+      "noun.time": 0.7206349206349206,
+      "verb.change": 0.13666666666666666,
+      "verb.cognition": 0.38709677419354843,
+      "verb.communication": 0.3452380952380953,
+      "verb.competition": 0.04,
+      "verb.contact": 0.2944444444444445,
+      "verb.creation": 0.10909090909090909,
+      "verb.emotion": 0.2266666666666667,
+      "verb.motion": 0.5214285714285714,
+      "verb.perception": 0.17333333333333337,
+      "verb.possession": 0.11162790697674418,
+      "verb.social": 0.17272727272727273,
+      "verb.stative": 0.13548387096774192
+    },
+    "pairs, sided": {
+      "noun.act": 0.17398373983739837,
+      "noun.animal": 0.06153846153846154,
+      "noun.artifact": 0.2839506172839506,
+      "noun.attribute": 0.171875,
+      "noun.body": 0.5025641025641027,
+      "noun.cognition": 0.3370078740157481,
+      "noun.communication": 0.25,
+      "noun.event": 0.07272727272727272,
+      "noun.food": 0.16,
+      "noun.group": 0.2528301886792453,
+      "noun.location": 0.3670886075949367,
+      "noun.object": 0.11764705882352941,
+      "noun.person": 0.5097222222222223,
+      "noun.phenomenon": 0.1,
+      "noun.possession": 0.20645161290322583,
+      "noun.quantity": 0.248,
+      "noun.relation": 0.11250000000000002,
+      "noun.state": 0.14347826086956522,
+      "noun.substance": 0.21333333333333335,
+      "noun.time": 0.6952380952380951,
+      "verb.change": 0.16666666666666666,
+      "verb.cognition": 0.3419354838709677,
+      "verb.communication": 0.3119047619047619,
+      "verb.competition": 0.02,
+      "verb.contact": 0.23888888888888893,
+      "verb.creation": 0.09090909090909093,
+      "verb.emotion": 0.3066666666666667,
+      "verb.motion": 0.5535714285714286,
+      "verb.perception": 0.16666666666666669,
+      "verb.possession": 0.07906976744186048,
+      "verb.social": 0.15454545454545457,
+      "verb.stative": 0.14838709677419354
+    }
+  },
+  "groups": {
+    "library": {
+      "same category": 0.47165123456790126,
+      "words": 720,
+      "pairs": 782,
+      "groups": 546,
+      "largest": 28
+    },
+    "pairs, sided, ppmi": {
+      "same category": 0.40416114923157176,
+      "words": 639,
+      "pairs": 748,
+      "groups": 502,
+      "largest": 28
+    },
+    "pairs, sided, square root": {
+      "same category": 0.39551705541653587,
+      "words": 466,
+      "pairs": 1352,
+      "groups": 209,
+      "largest": 22
+    }
+  },
+  "verdict": "fail"
+}

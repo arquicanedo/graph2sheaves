@@ -1,0 +1,72 @@
+{
+  "half used to choose the settings": {
+    "precision": 0.9540051679586563,
+    "precision, by tag": {
+      "ADJ": 0.8723404255319149,
+      "ADP": 0.8888888888888888,
+      "ADV": 0.875,
+      "DET": 0.0,
+      "NOUN": 0.9885496183206107,
+      "NUM": 0.9027777777777777,
+      "PRON": 0.8,
+      "PRT": 0.6285714285714287,
+      "VERB": 0.9716312056737588
+    },
+    "coverage": 0.5175526579739218,
+    "groups": 195,
+    "largest": 15,
+    "precision with shuffled tags": 0.3218392395717977,
+    "sided pairs, same coverage": {
+      "precision": 0.9505089885206844,
+      "precision, by tag": {
+        "ADJ": 0.8,
+        "ADP": 0.7685185185185185,
+        "ADV": 0.6587301587301587,
+        "NOUN": 0.9804778554778554,
+        "NUM": 0.7638888888888888,
+        "PRON": 1.0,
+        "PRT": 0.8,
+        "VERB": 0.9801324503311258
+      },
+      "coverage": 0.5145436308926781,
+      "groups": 104,
+      "largest": 88
+    }
+  },
+  "unseen half": {
+    "precision": 0.962890625,
+    "precision, by tag": {
+      "ADJ": 0.8518518518518519,
+      "ADP": 1.0,
+      "ADV": 0.875,
+      "DET": 0.8181818181818182,
+      "NOUN": 0.9920318725099602,
+      "NUM": 0.96,
+      "PRON": 1.0,
+      "PRT": 0.8333333333333334,
+      "VERB": 0.9662162162162162
+    },
+    "coverage": 0.5130260521042084,
+    "groups": 187,
+    "largest": 14,
+    "precision with shuffled tags": 0.39458919986263735,
+    "sided pairs, same coverage": {
+      "precision": 0.9636462079900994,
+      "precision, by tag": {
+        "ADJ": 0.6538461538461539,
+        "ADP": 1.0,
+        "ADV": 0.8095238095238094,
+        "DET": 0.8888888888888888,
+        "NOUN": 0.9873538992144089,
+        "NUM": 0.848297213622291,
+        "PRON": 1.0,
+        "PRT": 0.8571428571428571,
+        "VERB": 0.9807692307692307
+      },
+      "coverage": 0.5080160320641283,
+      "groups": 102,
+      "largest": 38
+    }
+  },
+  "verdict": "pass"
+}

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graph2sheaves"
+version = "0.1.0"
+description = "Sheaves library for graph abstractions based on NetworkX"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = ["networkx>=2.6"]
+
+[project.optional-dependencies]
+plot = ["matplotlib", "scipy", "graphviz"]
+learn = ["scipy"]
+
+[dependency-groups]
+dev = ["pytest", "matplotlib", "scipy", "graphviz"]
+
+[tool.setuptools]
+py-modules = ["sheaves", "sheaves_drawing", "sheaves_learning"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
