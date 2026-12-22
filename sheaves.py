@@ -1,87 +1,263 @@
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from typing import Hashable
+
 import networkx as nx
-from itertools import combinations
-# http://www.graphviz.org/doc/info/attrs.html#k:style
-from graphviz import Digraph
+
+
+# A vertex of a section is identified by its node. Its germ is the label it carries. The two
+# are the same, except when a label is repeated inside one section ('a fly on a fly'): the
+# first occurrence is the label itself and later ones are Occurrence(label, 2), and so on.
+@dataclass(frozen=True)
+class Occurrence:
+    label: Hashable
+    number: int
+
+    def __str__(self):
+        return '%s#%s' % (self.label, self.number)
+
+
+def germ_of(node):
+    return node.label if isinstance(node, Occurrence) else node
+
+
+def _unique(items):
+    return list(dict.fromkeys(items))
+
+
+def _require_simple_graph(G):
+    if G.is_directed() or G.is_multigraph():
+        raise nx.NetworkXNotImplemented('only simple undirected graphs are supported')
 
 
 # Given a networkx graph generate all possible seeds
 def seeds_from_graph(G):
-    germs = []
-    connectors = []
-    for v in G.nodes():
-        germs.append(v)
-        connectors.append([x for x in G.neighbors(v)])
-    return germs, connectors
+    germs = list(G.nodes())
+    return germs, [list(G.neighbors(v)) for v in germs]
 
 
-# (semi) Definition:  two connected sections can be linked together to form a larger connected section
+class Section(nx.Graph):
+    """Seeds and the links between them.
+
+    A seed is a node plus its connectors: the nodes it can link to. A link consumes one
+    connector at each end, so a connector is either linked (a neighbor) or open.
+    """
+
+    @property
+    def germs(self):
+        return self.nodes
+
+    def __str__(self):
+        return str(id(self))
+
+    def copy(self, as_view=False):
+        new = super().copy(as_view=as_view)
+        if not as_view:
+            for _, data in new.nodes(data=True):
+                data['connectors'] = list(data['connectors'])
+        return new
+
+    def add_seed(self, seed, connectors):
+        if seed in self:
+            raise ValueError('%r is already in the section; use Occurrence for a repeated label' % (seed,))
+        self.add_node(seed, connectors=_unique(connectors))
+
+    # Links two seeds if each has an open connector for the other. Returns whether it did.
+    def add_link(self, src, dst):
+        src_open = self.nodes[src]['connectors']
+        dst_open = self.nodes[dst]['connectors']
+        if dst not in src_open or src not in dst_open:
+            return False
+        self.add_edge(src, dst)
+        src_open.remove(dst)
+        if src != dst:
+            dst_open.remove(src)
+        return True
+
+    def add_links_from(self, link_list):
+        for src, dst in link_list:
+            self.add_link(src, dst)
+
+    # Links every pair of seeds that can be linked
+    def connect(self):
+        for seed in self.nodes():
+            for connector in list(self.nodes[seed]['connectors']):
+                if connector in self:
+                    self.add_link(seed, connector)
+
+    # All open connectors, as (seed, connector) pairs
+    def connectors(self):
+        return [(seed, c) for seed, open_ in self.nodes(data='connectors') for c in open_]
+
+    def is_connected(self):
+        return nx.is_connected(self)
+
+    # Returns the seed and all its connectors, linked or open
+    def get_seed(self, seed):
+        if seed not in self:
+            return None, None
+        return seed, self.get_neighbors(seed) + self.get_open_connectors(seed)
+
+    def get_open_connectors(self, seed):
+        return list(self.nodes[seed]['connectors']) if seed in self else None
+
+    def get_neighbors(self, seed):
+        return list(self.neighbors(seed)) if seed in self else None
+
+    def restrict(self, nodes):
+        """The part of this section over `nodes`. A link that is cut becomes an open connector,
+        so restricting in two steps gives the same section as restricting in one."""
+        keep = set(nodes)
+        missing = [n for n in keep if n not in self]
+        if missing:
+            raise ValueError('not in the section: %r' % missing)
+        part = Section()
+        for n in self.nodes():
+            if n in keep:
+                cut = [m for m in self.neighbors(n) if m not in keep]
+                part.add_seed(n, self.nodes[n]['connectors'] + cut)
+                part.nodes[n].update((k, v) for k, v in self.nodes[n].items() if k != 'connectors')
+        part.add_edges_from((u, v, d) for u, v, d in self.edges(data=True) if u in keep and v in keep)
+        return part
+
+    # Same seeds, same links and same open connectors
+    def same_as(self, other):
+        def content(s):
+            return ({n: set(c) for n, c in s.nodes(data='connectors')},
+                    {frozenset(e) for e in s.edges()})
+        return content(self) == content(other)
+
+    # The plain graph of the section. Open connectors are lost; use restrict() to keep them.
+    def build_graph(self):
+        G = nx.Graph()
+        G.add_nodes_from(self.nodes())
+        G.add_edges_from(self.edges())
+        return G
+
+    def dot(self, g, section_name, alt_name=None):
+        from graphviz import escape
+        names = {n: 's%s_%d' % (section_name, i) for i, n in enumerate(self.nodes())}
+        # NOTE: the subgraph name needs to begin with 'cluster' (all lowercase)
+        # so that Graphviz recognizes it as a special cluster subgraph
+        with g.subgraph(name='cluster_' + section_name) as c:
+            c.attr(label=alt_name or 'Section_' + section_name)
+            for n, name in names.items():
+                c.node(name, label=escape('%s_%s' % (n, section_name)))
+            for u, v, count in self.edges(data='count'):
+                c.edge(names[u], names[v], **({'label': str(count)} if count else {}))
+        return names
+
+
+# Unites sections without adding links. They must agree on their overlaps: a shared seed has
+# the same connectors, and two shared seeds are linked in all the sections or in none.
+def _unite(sections):
+    seeds, linked = {}, {}
+    for s in sections:
+        for n in s.nodes():
+            connectors = s.get_seed(n)[1]
+            if set(seeds.setdefault(n, connectors)) != set(connectors):
+                raise ValueError('sections disagree on the connectors of %r' % (n,))
+            for c in connectors:
+                if c in s:
+                    is_link = s.has_edge(n, c)
+                    if linked.setdefault((n, c), is_link) != is_link:
+                        raise ValueError('sections disagree on the link %r - %r' % (n, c))
+    union = Section()
+    for n, connectors in seeds.items():
+        union.add_seed(n, [c for c in connectors if not linked.get((n, c))])
+    union.add_edges_from(pair for pair, is_link in linked.items() if is_link)
+    return union, linked
+
+
+def glue(sections):
+    """The section whose restriction to each piece is that piece.
+
+    Raises ValueError if the pieces disagree on an overlap. Connectors that match across two
+    pieces are linked; a pair that some piece holds unlinked is left unlinked.
+    """
+    union, seen_together = _unite(sections)
+    for u, v in union.connectors():
+        if v in union and (u, v) not in seen_together and (v, u) not in seen_together:
+            union.add_link(u, v)
+    return union
+
+
+# (semi) Definition: two connected sections can be linked together to form a larger connected
+# section. Returns None if they disagree on an overlap or the link cannot be made.
 def join_sections(section1, section2, seed1, seed2):
-    if section1.is_connected() and section2.is_connected():
-        new_section = nx.compose(section1, section2)
-        new_section.add_link(seed1, seed2)
-        if new_section.is_connected():
-            return new_section
+    if not (section1.is_connected() and section2.is_connected()):
+        return None
+    try:
+        union, _ = _unite([section1, section2])
+    except ValueError:
+        return None
+    if union.has_edge(seed1, seed2) or union.add_link(seed1, seed2):
+        return union
     return None
 
 
-# An open subgraph U of a graph G is defined to be a section of G. 
-# Germs are kept. Alternative would be to provide germs to trim.
+# An open subgraph U of a graph G is defined to be a section of G.
+# Edges that leave U are kept as open connectors. By default U is the whole graph.
 def open_subgraph(G, germs=None):
+    germs = _unique(G.nodes() if germs is None else germs)
+    if isinstance(G, Section):
+        return G.restrict(germs)
+    _require_simple_graph(G)
     section = Section()
     for v in germs:
-        section.add_seed(v, list(G.neighbors(v)))
+        section.add_seed(v, G.neighbors(v))
     section.connect()
-    print('open subgraph: %s links %s' % (section.germs(data=True), section.edges()))
-    #print(section.is_connected())
     return section
 
-# A collection {Ui} of open subgraphs is an open cover for an open subgraph U 
-# if the union of all the Ui contain U.
+
+# A collection {Ui} of open subgraphs is an open cover for an open subgraph U if the union of
+# all the Ui contain U. The union joins connectors where possible, so an edge of U is covered
+# when its two ends are. Returns the part of the union over U, and whether {Ui} covers U.
 def open_cover(U, Ui):
-    assert isinstance(Ui, list)
-    union = Section()
-    sheaf = Sheaf()
-    [sheaf.add_section(x) for x in Ui]
-    for v in U.germs():
-        proj_germ, proj_connectors = sheaf.pierce(v)
-        union.add_seed(proj_germ, proj_connectors)
-    #print(union.connectors())
-    union.connect()
-    #print(union.connectors())
-    return union, nx.is_isomorphic(U, union)
+    union = glue(Ui)
+    part = union.restrict([n for n in U.nodes() if n in union])
+    covered = len(part) == len(U) and all(part.has_edge(u, v) for u, v in U.edges())
+    return part, covered
 
+
+# Each word is linked to the next. A repeated word is a new occurrence of the same germ.
 def section_from_text(text):
-    tokens = text.split()
+    seen = Counter()
+    nodes = []
+    for token in text.split():
+        seen[token] += 1
+        nodes.append(token if seen[token] == 1 else Occurrence(token, seen[token]))
     section = Section()
-    for count, token in enumerate(tokens):
-        if count == 0:
-            section.add_seed(tokens[count], [tokens[count+1]])
-        elif count < len(tokens)-1:
-            section.add_seed(tokens[count], [tokens[count-1], tokens[count+1]])
-        else:
-            section.add_seed(tokens[count], [tokens[count-1]])
-    section.connect()
+    for i, node in enumerate(nodes):
+        section.add_seed(node, nodes[max(i - 1, 0):i] + nodes[i + 1:i + 2])
+    section.add_links_from(zip(nodes, nodes[1:]))
     return section
 
+
+# Merges seeds into a single one named target. The links and open connectors of the merged
+# seeds move to the target; links between them disappear.
 def section_quotient(section, seeds, target):
-    new_section = section.copy()
-    q_connectors = []
-    # Add the new seed
-    new_section.add_seed(target, q_connectors)
-    # Remove seeds from section in the list
-    new_section.remove_nodes_from(seeds)
-    # Collect all connectors from nodes
-    for s in seeds:
-        for neighbor in section.neighbors(s):
-            if neighbor not in q_connectors:
-                q_connectors.append(neighbor)
-    print(q_connectors)
-    # Add connectors to the projected node
-    for i in q_connectors:
-        new_section.node[i]['connectors'].append(target)
-    # Link the dangling connectors
-    new_section.connect()
-    return new_section
+    merged = set(seeds)
+    missing = [s for s in merged if s not in section]
+    if missing:
+        raise ValueError('not in the section: %r' % missing)
+    if target in section and target not in merged:
+        raise ValueError('%r is already another seed of the section' % (target,))
+
+    def image(n):
+        return target if n in merged else n
+
+    links = [(image(u), image(v)) for u, v in section.edges() if not (u in merged and v in merged)]
+    connectors = {}
+    for n in section.nodes():
+        connectors.setdefault(image(n), []).extend(
+            image(c) for c in section.nodes[n]['connectors'] if not (n in merged and c in merged))
+    linked = {pair for u, v in links for pair in ((u, v), (v, u))}
+    quotient = Section()
+    for n, open_ in connectors.items():
+        quotient.add_seed(n, [c for c in open_ if (n, c) not in linked])
+    quotient.add_edges_from(links)
+    return quotient
 
 
 class Stalk():
@@ -90,27 +266,20 @@ class Stalk():
         self.projected_germ = p_germ
         self.seed_map = []
 
-    def add_seed(self, seed_germ, seed_connectors):
-        self.seeds.append((seed_germ, seed_connectors))
+    def add_seed(self, seed, seed_connectors):
+        self.seeds.append((seed, seed_connectors))
 
-    # Append germ and connectors to stalk's seeds, and map germ to section
-    def add_seed_map(self, seed_germ, seed_connectors, section):
-        self.seeds.append((seed_germ, seed_connectors))
+    # Append seed and connectors to stalk's seeds, and map the seed to its section
+    def add_seed_map(self, seed, seed_connectors, section):
+        self.add_seed(seed, seed_connectors)
         self.seed_map.append(section)
 
     def projection(self):
-        # set eliminates the need to check for duplicates
-        connectors = set()
-        for s in self.seeds:
-            for c in s[1]:
-                connectors.add(c)
-        return self.projected_germ, list(connectors)
-    
+        return self.projected_germ, _unique(germ_of(c) for _, connectors in self.seeds for c in connectors)
+
     def is_empty(self):
-        if not self.seeds:
-            return True
-        else:
-            return False
+        return not self.seeds
+
 
 # The stalk field only has individuals seeds up and down each stalk; the stalks are not linked to one-another.
 class StalkField():
@@ -121,116 +290,27 @@ class StalkField():
         self.stalks.append(stalk)
 
     def projection(self):
-        stalk_projections = []
-        for count, stalk in enumerate(self.stalks):
-            stalk_projections.append(stalk.projection())
-        return stalk_projections
+        return [stalk.projection() for stalk in self.stalks]
 
-
-class Section(nx.Graph):
-    def __init__(self):
-        super().__init__()
-        self.germs = self.nodes
-
-    def __str__(self):
-        return str(id(self))
-
-    def add_seed(self, seed_germ, seed_connectors):
-        self.add_node(seed_germ, connectors=seed_connectors)
-
-    def add_link(self, src_seed, dst_seed):
-        ta = tb = False
-        src_type = src_seed
-        dst_type = dst_seed
-        if src_type in self.node[dst_seed]['connectors']:
-            ta = True
-        if dst_type in self.node[src_seed]['connectors']:
-            tb = True
-        if ta and tb:
-            #print('link can be created') 
-            self.add_edge(src_seed, dst_seed)
-            self.node[dst_seed]['connectors'].remove(src_seed)
-            self.node[src_seed]['connectors'].remove(dst_seed)
-        else:
-            #print('link cannot be created')
-            pass
-
-    def add_links_from(self, link_list):
-        for link in link_list:
-            self.add_link(link[0], link[1])
-            
-    def connectors(self):
-        available_connectors = []
-        for i in self.nodes():
-            for connector in self.nodes[i]['connectors']:
-                available_connectors.append((i,connector))
-
-        print('Available connectors: ', available_connectors)
-        print('Links: ', self.edges(data=True))
-
-    def is_connected(self):
-        return nx.is_connected(self)
-
-    def connect(self):
-        for c in combinations(self.nodes(), 2):
-            self.add_link(c[0], c[1])
-
-    # Query for a seed. If exists return the germ and connectors
-    def get_seed(self, seed):
-        if self.has_node(seed):
-            germ = seed
-            all_connectors = set()
-            for i in self.get_neighbors(germ):
-                all_connectors.add(i)
-            for i in self.get_open_connectors(germ):
-                all_connectors.add(i)
-            return germ, list(all_connectors)
-        return None, None
-
-    # Returns open connectors for germ
-    def get_open_connectors(self, germ):
-        if self.has_node(germ):
-            connectors = self.germs[germ]['connectors']
-            return connectors
-        return None
-
-    # Returns neighbors for germ
-    def get_neighbors(self, germ):
-        if self.has_node(germ):
-            connectors = [x for x in self.neighbors(germ)]
-            return connectors
-        return None
-
-    # Build a graph from the section
-    def build_graph(self):
-        G = nx.Graph()
-        G.add_nodes_from(self.nodes())
-        G.add_edges_from(self.edges())
-        return G
-
-    def dot(self, g, section_name, alt_name=None):
-        # NOTE: the subgraph name needs to begin with 'cluster' (all lowercase)
-        # so that Graphviz recognizes it as a special cluster subgraph
-        with g.subgraph(name="cluster_"+section_name) as c:
-            # Add nodes
-            for n in self.nodes():
-                c.node(n+"_"+section_name)
-            # Add edges
-            for e in self.edges():
-                c.edge(e[0]+"_"+section_name, e[1]+"_"+section_name)
-                if alt_name:
-                    c.attr(label=alt_name)
-                else:
-                    c.attr(label='Section_'+section_name)
 
 class Sheaf():
+    """Sections, and the projection that sends each of their seeds to a point of the base space.
+
+    A seed projects to its germ unless pierce_similar() sends it elsewhere.
+    """
+
     def __init__(self):
         self.stalks = []
         self.stalkfields = []
         self.sections = []
-        self.connector2projection = {}
+        self._assigned = {}
 
+    # Adds a stalk, replacing the one over the same point if there is one
     def add_stalk(self, stalk):
+        for i, other in enumerate(self.stalks):
+            if other.projected_germ == stalk.projected_germ:
+                self.stalks[i] = stalk
+                return
         self.stalks.append(stalk)
 
     def add_stalkfield(self, stalkfield):
@@ -243,107 +323,155 @@ class Sheaf():
         for s in sections:
             self.add_section(s)
 
+    # The point of the base space that a seed of a section projects to
+    def project(self, section, node):
+        return self._assigned.get((section, node), germ_of(node))
 
-    def remap_connectors(self, germ, connectors):
-        remapped_connectors = set()
-        for c in connectors:
-            if c in self.connector2projection:
-                remapped_connectors.add(self.connector2projection[c])
-            else:
-                self.connector2projection[c] = c
-                remapped_connectors.add(self.connector2projection[c])
-        return remapped_connectors
+    def _build_stalks(self, keys=None):
+        stalks = {}
+        for s in self.sections:
+            for n in s.nodes():
+                key = self.project(s, n)
+                if keys is None or key in keys:
+                    stalks.setdefault(key, Stalk(key)).add_seed_map(*s.get_seed(n), s)
+        return stalks
 
-
-    # Finds all instances of key in the sheaf's sections and binds them in a stalk projecting 'key'
+    # Binds in a stalk all the seeds in the sheaf's sections that project to 'key'
     # returns tuple (germ, connectors)
     def pierce(self, key):
-        stalk = Stalk(key)
-        for layer, s in enumerate(self.sections):
-            germ, connectors = s.get_seed(key)
-            if germ:
-                stalk.add_seed_map(germ, connectors, s)
-                print('Pierce found key=%s in section layer=%s section=%s' % (key, layer, id(s)))
-                # Add mapping of germs to projected keys
-                self.connector2projection[germ] = key
-        if not stalk.is_empty():
-            self.add_stalk(stalk)
-        print('Stalk of key=(%s) projection=%s' % (stalk.projection()))
-        print('Stalk map count = %s' % (len(stalk.seed_map)))
+        stalk = self._build_stalks({key}).get(key)
+        if stalk is None:
+            return key, []
+        self.add_stalk(stalk)
         return stalk.projection()
 
-    # returns tuple (germ, connectors)
+    # Sends the given (node, section) pairs to 'key', and binds them in its stalk. The choice
+    # is per section, so one word can go to different points in different sections.
     def pierce_similar(self, key, list_of_pairs):
-        stalk = Stalk(key)
-        for (germ_name, section) in list_of_pairs:
-            germ, connectors = section.get_seed(germ_name)
-            if germ:
-                stalk.add_seed_map(germ, connectors, section)
-                print('Pierce found key=%s mapped to %s in section section=%s' % (key, germ, id(section)))
-                # Add mapping of germs to projected keys
-                self.connector2projection[germ] = key
+        changed = {key}
+        for node, section in list_of_pairs:
+            if not any(section is s for s in self.sections):
+                raise ValueError('section is not in the sheaf')
+            if node not in section:
+                raise ValueError('%r is not in the section' % (node,))
+            changed.add(self.project(section, node))
+            self._assigned[(section, node)] = key
+        rebuilt = self._build_stalks(changed)
+        # Stalks that lost seeds to 'key' are rebuilt, or dropped if nothing is left
+        self.stalks = [rebuilt.get(s.projected_germ, s) for s in self.stalks
+                       if s.projected_germ not in changed or s.projected_germ in rebuilt]
+        stalk = rebuilt.get(key, Stalk(key))
         if not stalk.is_empty():
             self.add_stalk(stalk)
-        print('Stalk of key=(%s) projection=%s' % (stalk.projection()))
-        print('Stalk map count = %s' % (len(stalk.seed_map)))
-
         mysection = Section()
         mysection.add_seed(*stalk.projection())
         return mysection
 
     def germs(self):
-        all_germs = set()
-        for s in self.sections:
-            for g in s.germs():
-                all_germs.add(g)
-        return all_germs
+        return {germ_of(n) for s in self.sections for n in s.nodes()}
 
-    # returns a section
+    # Plants a stalk over every point of the base space, and returns the projection
     def pierce_all_sections(self):
-        all_germs = self.germs()
-        union = Section()
-        for v in all_germs:
-            union.add_seed(*self.pierce(v))
-        union.connect()
-        return union
+        built = self._build_stalks()
+        self.stalks = [built.pop(s.projected_germ, s) for s in self.stalks] + list(built.values())
+        return self.stalks_projection()
 
-    # returns a section containing only the projection of the stalks in the sheaf
     def stalks_projection(self):
+        """The projection of the sheaf's stalks, as a section with counts.
+
+        A node's 'count' is the number of seeds in its stalk. An edge's 'count' is the number of
+        links in the sections that project to it. It is 0 for an edge that no section holds, and
+        that exists only because open connectors of different sections match. Two linked seeds
+        of the same stalk give a self-loop.
+        """
+        points = defaultdict(set)
+        for s in self.sections:
+            for n in s.nodes():
+                points[n].add(self.project(s, n))
+
+        def image(section, node):
+            if section is not None and node in section:
+                return self.project(section, node)
+            # An open connector names a seed outside its section, so its point is known only
+            # if that seed projects to the same point in every other section
+            return next(iter(points[node])) if len(points.get(node, ())) == 1 else germ_of(node)
+
         projection = Section()
         for stalk in self.stalks:
-            germ, connectors = stalk.projection()
-            connectors = self.remap_connectors(germ, connectors)
-            print(germ, connectors)
-            projection.add_seed(germ, connectors)
+            homes = stalk.seed_map or [None] * len(stalk.seeds)
+            projection.add_seed(stalk.projected_germ, [
+                image(home, c) for (_, connectors), home in zip(stalk.seeds, homes) for c in connectors])
+            projection.nodes[stalk.projected_germ]['count'] = len(stalk.seeds)
         projection.connect()
+
+        nx.set_edge_attributes(projection, 0, 'count')
+        for s in self.sections:
+            for u, v in s.edges():
+                pu, pv = self.project(s, u), self.project(s, v)
+                if projection.has_edge(pu, pv):
+                    projection.edges[pu, pv]['count'] += 1
         return projection
 
+    # The projection with a stalk over every point, whether or not it has been pierced
+    def full_projection(self):
+        full = Sheaf()
+        full.sections, full._assigned = self.sections, self._assigned
+        return full.pierce_all_sections()
 
+    def draw_stacked(self, pos=None, names=None, colors=None, highlight=None, ax=None):
+        """Draws each section as a layer above the base space, so that stalks are vertical.
+
+        A dot marks a section that has the point. Each point is named once, at the top of its
+        stalk. Best with up to 8 sections. Needs Matplotlib. All arguments are optional:
+        - pos: point -> (x, y), such as sheaves_drawing.text_layout(sheaf)
+        - names, colors: one per section
+        - highlight: the point whose stalk is drawn bold. By default, the tallest.
+        Returns the Matplotlib axes.
+        """
+        from sheaves_drawing import draw_stacked
+        return draw_stacked(self, pos, names, colors, highlight, ax)
+
+    def draw_flat(self, pos=None, names=None, colors=None, ax=None):
+        """Draws the base space from above, with one colored line per section on each link.
+
+        Larger circles have more seeds in their stalk. With more than 8 sections and no colors
+        given, links are gray and wider for higher counts. A dotted link is held by no section.
+        """
+        from sheaves_drawing import draw_flat
+        return draw_flat(self, pos, names, colors, ax)
+
+    # Returns a graphviz.Digraph. Jupyter displays it; .view() or .render() write it to disk.
     def dot(self):
-        dot = Digraph('G', filename='/tmp/sheaf.gv')
-        # Generate sections in sheaf
-        for count, sec in enumerate(self.sections):
-            print(type(sec))
-            sec.dot(dot, str(count))
-
-        # Generate stalks in sheaf
+        from graphviz import Digraph
+        dot = Digraph('G')
+        names = {s: s.dot(dot, str(i)) for i, s in enumerate(self.sections)}
+        base = self.stalks_projection().dot(dot, str(len(self.sections)), alt_name='Projection')
         for stalk in self.stalks:
-            assert len(stalk.seed_map) == len(stalk.seeds)
-            last = None
-            for ix, seed in enumerate(stalk.seeds):
-                mysection = stalk.seed_map[ix]
-                sec_ix = self.sections.index(mysection)
-                if last:
-                    dot.edge(last, seed[0] + "_" + str(sec_ix), color='blue')
-                last = seed[0] + "_" + str(sec_ix)
-            dot.edge(last, stalk.projected_germ + "_" + str(len(self.sections)), color='#4286f4', style='dashed')
-
-        # Prepare the projection
-        projection_number = len(self.sections)
-        #projection = self.pierce_all_sections()
-        projection = self.stalks_projection()
-        projection.dot(dot, str(projection_number), alt_name='Projection')
-        dot.view()
+            tower = [names[s][seed] for (seed, _), s in zip(stalk.seeds, stalk.seed_map)]
+            for a, b in zip(tower, tower[1:]):
+                dot.edge(a, b, color='blue')
+            if tower:
+                dot.edge(tower[-1], base[stalk.projected_germ], color='#4286f4', style='dashed')
+        return dot
 
 
+# A cover of G: for each node, the nodes at most `radius` edges away
+def neighborhoods(G, radius=1):
+    return [list(nx.ego_graph(G, v, radius=radius)) for v in G.nodes()]
 
+
+def sheaf_from_graph(G, cover=neighborhoods):
+    """A sheaf with one section for each piece of a cover of G, and a stalk over each node.
+
+    `cover` is a collection of groups of nodes, or a function that returns one for G, such as
+    nx.find_cliques or nx.community.louvain_communities. Every node must be in some group.
+    """
+    _require_simple_graph(G)
+    pieces = [list(piece) for piece in (cover(G) if callable(cover) else cover)]
+    uncovered = set(G.nodes()).difference(*pieces)
+    if uncovered:
+        raise ValueError('the cover leaves out %r' % uncovered)
+    sheaf = Sheaf()
+    sheaf.add_sections_from(open_subgraph(G, piece) for piece in pieces)
+    sheaf.pierce_all_sections()
+    return sheaf
