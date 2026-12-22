@@ -54,6 +54,14 @@ sheaf.draw_flat()                         # the base space from above
 ```
 `pos` takes a position for each point, for when the automatic layout is not clear enough. `dot()` still returns a Graphviz drawing, which needs the Graphviz program.
 
+## What has been measured
+On English text, with the rule for success fixed before each test ([details](experiments/word_classes)):
+* Stalks find parts of speech better than plain word pairs (70% against 63%), but not better than pairs that know left from right (72%).
+* The groups that `propose_groups` suggests are 96% right about parts of speech. Groups from sided pairs are as good.
+* Stalks do not see meaning clearly better than sided pairs, and pairs that look one word further do better than both.
+
+So use this library to build, see and explore sheaves of graphs, not to get better word classes than simple counts give.
+
 ## Related Work
 * PySheaf: Sheaf-theoretic toolbox (https://github.com/kb1dds/pysheaf)
 

@@ -182,3 +182,31 @@ The test stops if shuffled categories do not score near chance.
 uv run --with scipy python experiments/word_classes/meaning.py --labels   # labels only, no scores
 uv run --with scipy python experiments/word_classes/meaning.py
 ```
+
+## Result (22 December 2026): fail
+
+1,795 nouns and verbs in 32 categories. Share of the nearest words with the same category of meaning:
+
+| Method | 1 nearest | **5 nearest** | 10 nearest |
+|---|---|---|---|
+| **library** | 31.1% | **24.6%** | 21.6% |
+| pairs, sided | 27.8% | **23.6%** | 21.0% |
+| pairs | 24.1% | 21.4% | 19.5% |
+| stalk, sided | 26.6% | 20.9% | 18.1% |
+| two words each side | 33.3% | 27.8% | 24.0% |
+| five words each side | 26.9% | 24.3% | 22.0% |
+| chance | | 6.0% | |
+
+`library` minus `pairs, sided`: +0.9 points (0.0 to +1.8). The whole interval is below the 2 points
+required.
+
+- Stalks add little or nothing to what sided pairs say about meaning.
+- Looking one word further helps more than keeping the places whole, at every number of nearest words.
+- The two secondary scores lean to the library: +3.3 points for the single nearest word, and its groups
+  share a category 47% of the time against 40% for groups from sided pairs (PPMI, a similar number of
+  pairs). They were not the test, have no interval, and pairs that look further also win the first one.
+
+This only covers sections that are plain word sequences. Vepstas uses parsed sentences, where a stalk
+holds grammatical links and not just the two words next to it. That has not been tested.
+
+The numbers are in `meaning.json`.
