@@ -248,19 +248,33 @@ def open_cover(U, Ui):
     return part, covered
 
 
-# Each word is linked to the next. A repeated word is a new occurrence of the same germ.
-def section_from_text(text):
+# A section from words in order and the links between them, as pairs of positions, such as the
+# links of a parsed sentence. A repeated word is a new occurrence of the same germ. The side of
+# a connector is given by the order of the words.
+def section_from_links(words, links):
     seen = Counter()
     nodes = []
-    for token in text.split():
-        seen[token] += 1
-        nodes.append(token if seen[token] == 1 else Occurrence(token, seen[token]))
+    for word in words:
+        seen[word] += 1
+        nodes.append(word if seen[word] == 1 else Occurrence(word, seen[word]))
+    linked = [set() for _ in nodes]
+    for i, j in links:
+        if i == j or not (0 <= i < len(nodes) and 0 <= j < len(nodes)):
+            raise ValueError('bad link between positions %r and %r' % (i, j))
+        linked[i].add(j)
+        linked[j].add(i)
     section = Section()
     for i, node in enumerate(nodes):
-        left, right = nodes[max(i - 1, 0):i], nodes[i + 1:i + 2]
-        section.add_seed(node, left + right, {**dict.fromkeys(left, 'left'), **dict.fromkeys(right, 'right')})
-    section.add_links_from(zip(nodes, nodes[1:]))
+        others = sorted(linked[i])
+        section.add_seed(node, [nodes[j] for j in others], {nodes[j]: 'left' if j < i else 'right' for j in others})
+    section.connect()
     return section
+
+
+# Each word is linked to the next
+def section_from_text(text):
+    words = text.split()
+    return section_from_links(words, zip(range(len(words)), range(1, len(words))))
 
 
 # Merges seeds into a single one named target. The links and open connectors of the merged

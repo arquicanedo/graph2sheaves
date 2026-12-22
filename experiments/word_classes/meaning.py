@@ -96,75 +96,96 @@ def groups_like(S, words, target):
     return [g for g in groups.values() if len(g) > 1]
 
 
-def main():
-    sentences = run.read_brown()
-    seen = Counter(w for s in sentences for w, _ in s)
-    words, tags = run.pick_targets(sentences, 10 ** 6)
-    keep = [i for i, w in enumerate(words) if seen[w] >= MIN_COUNT]
-    words, tags = [words[i] for i in keep], tags[keep]
+class Task:
+    """The words, their categories, and which words can be compared."""
 
-    label = read_wordnet()
-    labels = {w: label(w, t) for w, t in zip(words, tags) if t in KIND}
-    size = Counter(l[0] for l in labels.values() if l)
-    judged = [i for i, w in enumerate(words) if labels.get(w) and size[labels[w][0]] >= 10]
-    names = [words[i] for i in judged]
-    categories = np.array([labels[w][0] for w in names])
-    bases = np.array([labels[w][1] for w in names])
-    allowed = (tags[judged][:, None] == tags[judged][None]) & (bases[:, None] != bases[None])
-    print('%d words, %d nouns and verbs, %d of them judged' % (len(words), len(labels), len(names)))
-    for c, n in Counter(categories).most_common():
-        print('  %-20s %4d  %s' % (c, n, ', '.join([w for w, x in zip(names, categories) if x == c][:8])))
-    if '--labels' in sys.argv:
-        return
+    def __init__(self, sentences):
+        seen = Counter(w for s in sentences for w, _ in s)
+        words, tags = run.pick_targets(sentences, 10 ** 6)
+        keep = [i for i, w in enumerate(words) if seen[w] >= MIN_COUNT]
+        self.words, tags = [words[i] for i in keep], tags[keep]
+        label = read_wordnet()
+        labels = {w: label(w, t) for w, t in zip(self.words, tags) if t in KIND}
+        size = Counter(l[0] for l in labels.values() if l)
+        self.judged = [i for i, w in enumerate(self.words) if labels.get(w) and size[labels[w][0]] >= 10]
+        self.names = [self.words[i] for i in self.judged]
+        self.categories = np.array([labels[w][0] for w in self.names])
+        self.tags = tags[self.judged]
+        bases = np.array([labels[w][1] for w in self.names])
+        self.allowed = (self.tags[:, None] == self.tags[None]) & (bases[:, None] != bases[None])
+        print('%d words, %d nouns and verbs, %d of them judged' % (len(self.words), len(labels), len(self.names)))
 
-    texts = [' '.join(w for w, _ in s) for s in sentences]
-    counts = run.count_items(texts, set(words))
-    counts['two'] = far_pairs(texts, words, 2, True)
-    counts['five'] = far_pairs(texts, words, 5, False)
-    shapes = {w: counts['sided stalk'][w] for w in words}
-    full = {'library': [shape_similarity(shapes)]}
-    for method, kind in (('pairs, sided', 'sided pairs'), ('pairs', 'pairs'), ('stalk, sided', 'sided stalk'),
-                         ('two words each side', 'two'), ('five words each side', 'five')):
-        full[method] = []
-        for weight in run.WEIGHTS:
-            M = run.vectors(counts[kind], words, weight)
-            full[method].append((M @ M.T).toarray())
+    # The two weightings of a method
+    def weighted(self, counts):
+        vectors = [run.vectors(counts, self.words, weight) for weight in run.WEIGHTS]
+        return [(M @ M.T).toarray() for M in vectors]
 
-    def judge(categories, k):
+    # The score of each word for each method, with the weighting that suits the method best
+    def judge(self, methods, k=NEAREST, categories=None):
+        categories = self.categories if categories is None else categories
         result = {}
-        for method, versions in full.items():
-            scores = [nearest(S[np.ix_(judged, judged)], allowed, categories, k) for S in versions]
+        for method, versions in methods.items():
+            scores = [nearest(S[np.ix_(self.judged, self.judged)], self.allowed, categories, k) for S in versions]
             result[method] = max(scores, key=lambda s: run.macro(s, categories))
         return result
 
-    rng, mixed = np.random.default_rng(0), categories.copy()
-    for t in KIND:
-        rows = tags[judged] == t
-        mixed[rows] = rng.permutation(mixed[rows])
-    chance = np.mean([(allowed[categories == c][:, categories == c].sum() / allowed[categories == c].sum())
-                      for c in np.unique(categories)])
-    noise = {m: run.macro(s, mixed) for m, s in judge(mixed, NEAREST).items()}
-    run.check('categories shuffled', all(abs(v - chance) < .03 for v in noise.values()),
-              '%.1f%% to %.1f%% (chance %.1f%%)' % (100 * min(noise.values()), 100 * max(noise.values()), 100 * chance))
+    # Stops if shuffled categories do not score near chance. Returns chance.
+    def check_shuffled(self, methods):
+        rng, mixed, categories = np.random.default_rng(0), self.categories.copy(), self.categories
+        for t in KIND:
+            mixed[self.tags == t] = rng.permutation(mixed[self.tags == t])
+        chance = float(np.mean([(self.allowed[categories == c][:, categories == c].sum()
+                                 / self.allowed[categories == c].sum()) for c in np.unique(categories)]))
+        noise = [run.macro(s, mixed) for s in self.judge(methods, categories=mixed).values()]
+        run.check('categories shuffled', all(abs(v - chance) < .03 for v in noise),
+                  '%.1f%% to %.1f%% (chance %.1f%%)' % (100 * min(noise), 100 * max(noise), 100 * chance))
+        return chance
 
-    report = {'judged words': len(names), 'chance': float(chance), 'scores': {}}
-    for k in (1, NEAREST, 10):
-        report['scores']['%d nearest' % k] = {m: run.macro(s, categories) for m, s in judge(categories, k).items()}
-    scores = judge(categories, NEAREST)
-    gain = run.macro(scores['library'], categories) - run.macro(scores['pairs, sided'], categories)
-    low, high = run.interval(scores['library'], scores['pairs, sided'], categories)
-    report['library minus pairs, sided'] = {'gain': gain, 'low': low, 'high': high}
-    report['by category'] = {m: {str(c): float(scores[m][categories == c].mean()) for c in np.unique(categories)}
-                             for m in ('library', 'pairs, sided')}
+    def table(self, methods):
+        return {'%d nearest' % k: {m: run.macro(s, self.categories) for m, s in self.judge(methods, k).items()}
+                for k in (1, NEAREST, 10)}
+
+    def compare(self, scores, a, b):
+        gain = run.macro(scores[a], self.categories) - run.macro(scores[b], self.categories)
+        low, high = run.interval(scores[a], scores[b], self.categories)
+        return {'gain': gain, 'low': low, 'high': high}
+
+
+def main():
+    sentences = run.read_brown()
+    task = Task(sentences)
+    for c, n in Counter(task.categories).most_common():
+        print('  %-20s %4d  %s' % (c, n, ', '.join([w for w, x in zip(task.names, task.categories) if x == c][:8])))
+    if '--labels' in sys.argv:
+        return
+
+    texts, words = [' '.join(w for w, _ in s) for s in sentences], task.words
+    counts = run.count_items(texts, set(words))
+    shapes = {w: counts['sided stalk'][w] for w in words}
+    methods = {
+        'library': [shape_similarity(shapes)],
+        'pairs, sided': task.weighted(counts['sided pairs']),
+        'pairs': task.weighted(counts['pairs']),
+        'stalk, sided': task.weighted(counts['sided stalk']),
+        'two words each side': task.weighted(far_pairs(texts, words, 2, True)),
+        'five words each side': task.weighted(far_pairs(texts, words, 5, False)),
+    }
+    report = {'judged words': len(task.names), 'chance': task.check_shuffled(methods), 'scores': task.table(methods)}
+    scores = task.judge(methods)
+    difference = report['library minus pairs, sided'] = task.compare(scores, 'library', 'pairs, sided')
+    report['by category'] = {
+        m: {str(c): float(scores[m][task.categories == c].mean()) for c in np.unique(task.categories)}
+        for m in ('library', 'pairs, sided')}
 
     groups = group_shapes(shapes)
-    index = {w: i for i, w in enumerate(names)}
+    index = {w: i for i, w in enumerate(task.names)}
     target = sum(len(g) * (len(g) - 1) // 2 for g in groups)
-    report['groups'] = {'library': grade_groups(groups, index, allowed, categories)}
-    for weight, S in zip(run.WEIGHTS, full['pairs, sided']):
+    report['groups'] = {'library': grade_groups(groups, index, task.allowed, task.categories)}
+    for weight, S in zip(run.WEIGHTS, methods['pairs, sided']):
         report['groups']['pairs, sided, ' + weight] = grade_groups(
-            groups_like(S, words, target), index, allowed, categories)
-    report['verdict'] = 'pass' if gain >= MARGIN and low > 0 else 'fail' if high < MARGIN else 'undecided'
+            groups_like(S, words, target), index, task.allowed, task.categories)
+    report['verdict'] = ('pass' if difference['gain'] >= MARGIN and difference['low'] > 0 else
+                         'fail' if difference['high'] < MARGIN else 'undecided')
     print(json.dumps(report, indent=1))
     (run.HERE / 'meaning.json').write_text(json.dumps(report, indent=2) + '\n')
 

@@ -210,3 +210,41 @@ This only covers sections that are plain word sequences. Vepstas uses parsed sen
 holds grammatical links and not just the two words next to it. That has not been tested.
 
 The numbers are in `meaning.json`.
+
+# Fourth test: do stalks see more meaning when sentences are trees?
+
+The first three tests used words in a row, which the paper gives as its simple example. Its real
+subject is parsed sentences, where a word is linked to the words it goes with, near or far.
+
+## Trees
+Brown is parsed with spaCy 3.8 and its model `en_core_web_sm`, which learned grammar from other texts
+that people had parsed. Each link between a word and its head becomes a link of the section, without its
+grammatical name. Links to punctuation are dropped. In all, 955,821 links, 51% of them between neighbors.
+
+A parser knows parts of speech, so this test is only about meaning. Words, categories and score are those
+of the third test, and nothing was adjusted to them.
+
+## Methods
+- **library on trees**: the similarity of `propose_groups`, as it is, on sections made of trees.
+- `tree links`: the same links one by one, each with its side, with the better of two weightings.
+- `two words each side`: the best method of the third test, without trees.
+- For context: `stalk on trees`, and the two main methods of the third test.
+
+## Rule, set before scoring
+A win is a gain of at least 2 points on the 5 nearest words, with the 95% interval above zero.
+- **Pass**: `library on trees` wins against both `tree links` and `two words each side`.
+- **Help**: it wins only against `tree links`. Whole places then say more than their links, but a simpler
+  method is as good.
+- **Fail**: the interval against `tree links` is all below 2 points. Any gain then comes from the trees
+  and not from the stalks.
+- **Undecided**: anything else.
+
+Trees learned from the text itself, which the paper also mentions, will be tried only after a pass.
+
+```
+uv venv --python 3.12 /tmp/spacy
+uv pip install --python /tmp/spacy/bin/python spacy scipy networkx \
+  https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+PYTHONPATH=. /tmp/spacy/bin/python experiments/word_classes/parse.py     # once, writes to data/
+uv run --with scipy python experiments/word_classes/trees.py
+```

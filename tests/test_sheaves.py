@@ -6,7 +6,8 @@ import pytest
 
 from sheaves import (
     Occurrence, Section, Sheaf, Stalk, StalkField, germ_of, glue, join_sections, neighborhoods,
-    open_cover, open_subgraph, section_from_text, section_quotient, seeds_from_graph, sheaf_from_graph,
+    open_cover, open_subgraph, section_from_links, section_from_text, section_quotient, seeds_from_graph,
+    sheaf_from_graph,
 )
 
 FLY = ['fly like a butterfly', 'airplanes that fly', 'fly fishing', 'fly away home',
@@ -115,6 +116,26 @@ def test_text_section():
 def test_short_text(text, nodes):
     s = section_from_text(text)
     assert (len(s), s.number_of_edges(), s.connectors()) == (nodes, 0, [])
+
+
+def test_section_from_links():
+    # A parsed sentence: 'dog' is linked to 'barks', far away, and not to 'next', beside it
+    s = section_from_links('the dog next door barks'.split(), [(1, 0), (4, 1), (3, 2), (1, 3)])
+    assert edges(s) == {frozenset(p) for p in [('the', 'dog'), ('dog', 'barks'), ('next', 'door'), ('dog', 'door')]}
+    assert s.seed_shape('dog', sides=True) == (('left', 'the'), ('right', 'barks'), ('right', 'door'))
+    assert not s.connectors()
+
+
+def test_links_may_leave_words_alone_and_repeat_them():
+    s = section_from_links(['a', 'b', 'a', 'c'], [(0, 1), (1, 2), (2, 1)])
+    assert s.seed_shape('b', sides=True) == (('left', 'a'), ('right', 'a'))
+    assert s.seed_shape('c') == ()
+
+
+@pytest.mark.parametrize('link', [(0, 0), (0, 2), (-1, 0)])
+def test_bad_links(link):
+    with pytest.raises(ValueError):
+        section_from_links(['a', 'b'], [link])
 
 
 def test_repeated_word_keeps_both_occurrences():

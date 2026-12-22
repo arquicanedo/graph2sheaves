@@ -47,7 +47,7 @@ def fetch(name):
 
 
 # Sentences as lists of (word, universal tag)
-def read_brown():
+def read_brown(lower=True):
     universal = dict(line.split('\t') for line in fetch('en-brown.map').decode().splitlines() if line)
     sentences, unknown = [], Counter()
     with zipfile.ZipFile(io.BytesIO(fetch('brown.zip'))) as z:
@@ -59,17 +59,20 @@ def read_brown():
                 if tokens:
                     for _, tag in tokens:
                         unknown[tag] += tag.upper() not in universal
-                    sentences.append([(w.lower(), universal.get(tag.upper(), 'X')) for w, tag in tokens])
+                    sentences.append([(w.lower() if lower else w, universal.get(tag.upper(), 'X')) for w, tag in tokens])
     print('%d sentences, %d words, %d with an unknown tag' % (
         len(sentences), sum(map(len, sentences)), sum(unknown.values())))
     return sentences
 
 
-# What each kind of item counts for every target word, read from the seeds of the sections
 def count_items(texts, targets):
+    return count_shapes(map(section_from_text, texts), targets)
+
+
+# What each kind of item counts for every target word, read from the seeds of the sections
+def count_shapes(sections, targets):
     counts = {kind: defaultdict(Counter) for kind in ('pairs', 'sided pairs', 'stalk', 'sided stalk')}
-    for text in texts:
-        section = section_from_text(text)
+    for section in sections:
         for node in section:
             word = germ_of(node)
             if word in targets:

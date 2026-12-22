@@ -15,7 +15,7 @@ Run the tests with `uv run pytest`.
 ## Usage
 ```python
 import networkx as nx
-from sheaves import Sheaf, glue, section_from_text, sheaf_from_graph
+from sheaves import Sheaf, glue, section_from_links, section_from_text, sheaf_from_graph
 
 # One section per piece of a cover. The default cover is each node with its neighbors.
 G = nx.karate_club_graph()
@@ -39,6 +39,9 @@ pets.add_sections_from(map(section_from_text, [
     'the dog barks', 'the cat barks', 'my dog sleeps', 'my cat sleeps', 'the rain in spain']))
 pets.propose_groups(min_count=2)       # [['barks', 'sleeps'], ['the', 'my'], ['dog', 'cat']]
 pets.pierce_group('animal', ['dog', 'cat'])
+
+# Sections can also come from parsed sentences, as links between the positions of the words.
+section_from_links(['the', 'dog', 'next', 'door', 'barks'], [(0, 1), (1, 4), (2, 3), (1, 3)])
 
 # The projection counts the seeds over each node and the links over each edge.
 text = Sheaf()
