@@ -64,3 +64,20 @@ def group_shapes(shapes, min_count=30, similarity=.1):
             groups.append((closeness.mean(), [points[members[i]] for i in order]))
     groups.sort(key=lambda g: -g[0])
     return [members for _, members in groups]
+
+
+def split_vectors(vectors, pieces=2):
+    """The piece, from 0, that each row belongs to. Rows that point the same way go together.
+
+    Uses Ward clustering, which did best on nouns with two known senses: see
+    experiments/word_senses. It always gives `pieces` pieces, whether or not the rows are really
+    of several kinds.
+    """
+    vectors = np.asarray(vectors, dtype=float)
+    if not 1 <= pieces <= len(vectors):
+        raise ValueError('cannot make %d pieces of %d seeds' % (pieces, len(vectors)))
+    if pieces == 1:
+        return np.zeros(len(vectors), dtype=int)
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    unit = vectors / np.where(norms > 0, norms, 1)
+    return fcluster(linkage(unit, 'ward'), pieces, 'maxclust') - 1

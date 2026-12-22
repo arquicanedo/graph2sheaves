@@ -114,3 +114,47 @@ def test_nodes_of_a_graph_can_be_grouped():
     G = nx.Graph([('s', i) for i in range(4)] + [('t', i) for i in range(4, 8)])
     groups = sheaf_from_graph(G, lambda G: G.edges()).propose_groups(min_count=1)
     assert sorted(sorted(map(str, g)) for g in groups) == [list('0123'), list('4567')]
+
+
+FLIES = ['birds fly south', 'planes fly north', 'a fly buzzed', 'the fly buzzed']
+FLY_VECTORS = [[1, .1], [9, 0], [0, 1], [.1, 2]]
+
+
+def test_split_follows_the_direction_of_the_vectors():
+    sheaf = text_sheaf(FLIES)
+    pieces = sheaf.propose_split('fly', FLY_VECTORS)
+    assert [[s for _, s in p] for p in pieces] == [sheaf.sections[:2], sheaf.sections[2:]]
+    assert not sheaf.stalks
+
+
+def test_accepting_a_split_gives_two_points():
+    sheaf = text_sheaf(FLIES)
+    verb, insect = sheaf.propose_split('fly', FLY_VECTORS)
+    sheaf.pierce_similar('fly (verb)', verb)
+    sheaf.pierce_similar('fly (insect)', insect)
+    projection = sheaf.pierce_all_sections()
+    assert set(projection['fly (verb)']) == {'birds', 'south', 'planes', 'north'}
+    assert set(projection['fly (insect)']) == {'a', 'the', 'buzzed'}
+    assert 'fly' not in projection
+
+
+def test_largest_piece_comes_first():
+    pieces = text_sheaf(FLIES).propose_split('fly', [[0, 1], [1, 0], [1, .1], [1, .2]])
+    assert [len(p) for p in pieces] == [3, 1]
+
+
+def test_seeds_over_a_point_include_each_occurrence():
+    sheaf = text_sheaf(['a fly on a fly', 'fly'])
+    assert [str(n) for n, _ in sheaf.seeds_over('fly')] == ['fly', 'fly#2', 'fly']
+    assert sheaf.seeds_over('z') == []
+
+
+@pytest.mark.parametrize('vectors, pieces', [([[1, 0]], 2), (FLY_VECTORS, 5), (FLY_VECTORS, 0)])
+def test_bad_splits(vectors, pieces):
+    with pytest.raises(ValueError):
+        text_sheaf(FLIES).propose_split('fly', vectors, pieces)
+
+
+def test_split_in_one_piece_and_zero_vectors():
+    assert len(text_sheaf(FLIES).propose_split('fly', FLY_VECTORS, 1)) == 1
+    assert len(text_sheaf(FLIES).propose_split('fly', [[0, 0], [0, 0], [1, 0], [1, 0]])) == 2

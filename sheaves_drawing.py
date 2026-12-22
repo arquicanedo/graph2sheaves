@@ -85,8 +85,9 @@ def _fit(pos, width, height, keep_shape=False):
 
 
 # Writes each name beside its point. Of 8 sides and 3 distances it takes the one that covers
-# least, and avoids places where the name would look like it belongs to another dot.
-def _place_names(ax, points, lines, dots, offset, bold=(), avoid=()):
+# least, and avoids places where the name would look like it belongs to another dot. `offset` is
+# the nearest distance, in points, or one for each name.
+def _place_names(ax, points, lines, dots, offset, bold=(), avoid=(), texts=None):
     from matplotlib import patheffects
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     if not points:
@@ -103,11 +104,13 @@ def _place_names(ax, points, lines, dots, offset, bold=(), avoid=()):
         samples += [(ax_ + (bx - ax_) * t / 60, ay + (by - ay) * t / 60) for t in range(61)]
     sides = [(1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)]
     placed = [text.get_window_extent(renderer).padded(6 * unit) for text in avoid]
-    for n in sorted(points, key=lambda n: -len(str(n))):
-        text = ax.annotate(str(n), points[n], xytext=(0, 0), textcoords='offset points', color=INK, fontsize=10,
+    texts = texts or {n: str(n) for n in points}
+    for n in sorted(points, key=lambda n: -len(texts[n])):
+        text = ax.annotate(texts[n], points[n], xytext=(0, 0), textcoords='offset points', color=INK, fontsize=10,
                            fontweight='bold' if n in bold else 'normal', path_effects=halo, zorder=1000)
         best = None
-        for distance in (offset, offset * 1.6, offset * 2.4):
+        nearest = offset[n] if isinstance(offset, dict) else offset
+        for distance in (nearest, nearest * 1.6, nearest * 2.4):
             for dx, dy in sides:
                 place = dict(position=(dx * distance, dy * distance),
                              ha='left' if dx > 0 else 'right' if dx < 0 else 'center',
@@ -243,13 +246,54 @@ def draw_flat(sheaf, pos=None, names=None, colors=None, ax=None):
                 dx, dy = (a[1] - b[1]) * shift, (b[0] - a[0]) * shift
                 ax.plot([a[0] + dx, b[0] + dx], [a[1] + dy, b[1] + dy], color=colors[i], lw=5, zorder=3,
                         solid_capstyle='round')
-    for n, count in base.nodes(data='count'):
-        ax.plot(*pos[n], 'o', ms=min(8 + 3.2 * count, 36), mfc='white', mec=INK, mew=1.8, zorder=900)
+    sizes = {n: min(8 + 3.2 * count, 36) for n, count in base.nodes(data='count')}
+    for n, size in sizes.items():
+        ax.plot(*pos[n], 'o', ms=size, mfc='white', mec=INK, mew=1.8, zorder=900)
     if colors is not None and len(set(colors)) > 1:
         entries = {}
         for color, name in zip(colors, names):
             entries.setdefault(color, name)
         ax.legend(handles=[Line2D([], [], color=c, lw=5, label=str(n)) for c, n in entries.items()],
                   loc='lower right', frameon=False, fontsize=11, labelcolor=INK)
-    _place_names(ax, pos, [(pos[u], pos[v]) for u, v in base.edges()], list(pos.values()), offset=12)
+    _place_names(ax, pos, [(pos[u], pos[v]) for u, v in base.edges()], list(pos.values()),
+                 offset={n: max(12, size / 2 + 3) for n, size in sizes.items()})
+    return ax
+
+
+def draw_stalk(sheaf, point, vectors, pieces=None, names=None, labels=None, ax=None):
+    import numpy as np
+    from matplotlib.lines import Line2D
+    from sheaves import germ_of
+    seeds = sheaf.seeds_over(point)
+    vectors = np.asarray(vectors, dtype=float)
+    if not seeds or len(vectors) != len(seeds) or (labels is not None and len(labels) != len(seeds)):
+        raise ValueError('there must be a vector and a label for each of the %d seeds over %r' % (len(seeds), point))
+    pieces = [seeds] if pieces is None else pieces
+    if len(pieces) > len(COLORS) or (names is not None and len(names) != len(pieces)):
+        raise ValueError('there must be at most %d pieces, and a name for each' % len(COLORS))
+    piece_of = {(n, id(s)): i for i, piece in enumerate(pieces) for n, s in piece}
+    if labels is None:
+        def beside(n, s, side):
+            return ' '.join(str(germ_of(c)) for c in s.get_seed(n)[1] if s.side(n, c) == side)
+        labels = [' '.join([beside(n, s, 'left'), '\u25a2', beside(n, s, 'right')]).strip() for n, s in seeds]
+
+    # The two directions in which the vectors, taken at the same length, differ most
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    unit = vectors / np.where(norms > 0, norms, 1)
+    u, size, _ = np.linalg.svd(unit - unit.mean(axis=0), full_matrices=False)
+    flat = np.zeros((len(seeds), 2))
+    flat[:, :min(2, len(size))] = (u * size)[:, :2]
+    pos = _fit({i: tuple(p) for i, p in enumerate(flat)}, 10, 7)
+
+    if ax is None:
+        ax = _new_axes(13, 8.4)
+    ax.set(xlim=(-1.5, 11.5), ylim=(-.7, 7.7), aspect='equal')
+    ax.axis('off')
+    for i, (n, s) in enumerate(seeds):
+        piece = piece_of.get((n, id(s)))
+        ax.plot(*pos[i], 'o', ms=11, mfc=GRAY if piece is None else COLORS[piece], mec='white', mew=1.4, zorder=900)
+    if names is not None:
+        ax.legend(handles=[Line2D([], [], color=c, marker='o', ls='', ms=9, label=str(n)) for c, n in zip(COLORS, names)],
+                  loc='lower right', frameon=False, fontsize=11, labelcolor=INK)
+    _place_names(ax, pos, [], list(pos.values()), offset=8, texts=dict(enumerate(labels)))
     return ax

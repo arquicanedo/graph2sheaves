@@ -34,9 +34,9 @@ WEIGHTS = ['ppmi', 'square root']
 NEAREST, TARGETS, PURITY, MARGIN = 10, 1000, .9, .02
 
 
-def fetch(name):
-    path = HERE / 'data' / name
-    url, digest = SOURCES[name]
+def fetch(name, folder=HERE, sources=SOURCES):
+    path = folder / 'data' / name
+    url, digest = sources[name]
     if not path.exists():
         path.parent.mkdir(exist_ok=True)
         path.write_bytes(urllib.request.urlopen(url).read())

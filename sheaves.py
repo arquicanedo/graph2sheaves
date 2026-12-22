@@ -423,6 +423,27 @@ class Sheaf():
         mysection.add_seed(*stalk.projection())
         return mysection
 
+    # The seeds over a point, as (node, section) pairs, section by section
+    def seeds_over(self, point):
+        return [(n, s) for s in self.sections for n in s.nodes() if self.project(s, n) == point]
+
+    def propose_split(self, point, vectors, pieces=2):
+        """Splits the seeds over a point into pieces that are alike, such as the senses of a word.
+
+        `vectors` has a row for each seed, in the order of seeds_over(point). They can come from
+        anywhere, such as a language model that reads each sentence. Nothing is changed: accept a
+        piece with pierce_similar('fly (baseball)', piece). The largest piece comes first. The
+        number of pieces is yours to choose, and there is no check that they are real. Needs SciPy.
+        """
+        from sheaves_learning import split_vectors
+        seeds = self.seeds_over(point)
+        if len(vectors) != len(seeds):
+            raise ValueError('%d vectors for %d seeds over %r' % (len(vectors), len(seeds), point))
+        split = {}
+        for seed, piece in zip(seeds, split_vectors(vectors, pieces)):
+            split.setdefault(piece, []).append(seed)
+        return sorted(split.values(), key=len, reverse=True)
+
     # Binds in one stalk over 'key' all the seeds over several points, such as a proposed group
     def pierce_group(self, key, points):
         points = set(points)
@@ -530,6 +551,16 @@ class Sheaf():
         """
         from sheaves_drawing import draw_flat
         return draw_flat(self, pos, names, colors, ax)
+
+    def draw_stalk(self, point, vectors, pieces=None, names=None, labels=None, ax=None):
+        """Draws the seeds over a point as dots, near each other when their vectors are alike.
+
+        `vectors` is as in propose_split(), and `pieces` what it returns, to color the dots, with
+        an optional name for each. A dot is labeled with the words at its sides, unless `labels`
+        gives a text for each seed. Two dimensions show only part of how vectors differ.
+        """
+        from sheaves_drawing import draw_stalk
+        return draw_stalk(self, point, vectors, pieces, names, labels, ax)
 
     # Returns a graphviz.Digraph. Jupyter displays it; .view() or .render() write it to disk.
     def dot(self):

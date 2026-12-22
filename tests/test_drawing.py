@@ -173,6 +173,15 @@ def test_text_layout_draws_no_link_through_another_word_in_the_example():
                 assert abs(ay + (by - ay) * (x - ax) / (bx - ax) - y) > .1, (u, w, v)
 
 
+def test_name_stays_clear_of_a_large_circle():
+    ax = text_sheaf(['a b'] * 20).draw_flat()
+    box = boxes(ax)['a']
+    circle = next(l for l in ax.lines if l.get_marker() == 'o')
+    x, y = ax.transData.transform((circle.get_xdata()[0], circle.get_ydata()[0]))
+    radius = circle.get_markersize() / 2 * ax.figure.dpi / 72
+    assert max(box.x0 - x, x - box.x1, box.y0 - y, y - box.y1) >= radius
+
+
 def test_link_held_by_no_section_is_dotted():
     s1, s2 = Section(), Section()
     s1.add_seed('a', ['b'])
@@ -180,3 +189,35 @@ def test_link_held_by_no_section_is_dotted():
     sheaf = Sheaf()
     sheaf.add_sections_from([s1, s2])
     assert [l.get_linestyle() for l in strokes(sheaf.draw_flat(), '#8a8a86')] == [':']
+
+
+FLIES = ['birds fly south', 'planes fly north', 'a fly buzzed', 'fly']
+FLY_VECTORS = [[1, .1, 0], [9, 0, 0], [0, 1, 0], [0, 1, .5]]
+
+
+def test_stalk_dots_have_the_color_of_their_piece():
+    sheaf = text_sheaf(FLIES)
+    seeds = sheaf.seeds_over('fly')
+    ax = sheaf.draw_stalk('fly', FLY_VECTORS, [seeds[:2], seeds[2:3]], names=['verb', 'insect'])
+    assert [len(dots(ax, c)) for c in (COLORS[0], COLORS[1], '#8a8a86')] == [2, 1, 1]
+    assert names(ax) == sorted(['birds \u25a2 south', 'planes \u25a2 north', 'a \u25a2 buzzed', '\u25a2'])
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == ['verb', 'insect']
+
+
+def test_stalk_dots_are_near_when_vectors_are_alike():
+    ax = text_sheaf(FLIES).draw_stalk('fly', FLY_VECTORS)
+    x = [p[0] for p in dots(ax, COLORS[0])]
+    assert abs(x[0] - x[1]) < abs(x[0] - x[2]) and abs(x[2] - x[3]) < abs(x[1] - x[3])
+
+
+@pytest.mark.parametrize('sentences', [['fly'], ['a fly', 'the fly']])
+def test_small_stalks_can_be_drawn(sentences):
+    ax = text_sheaf(sentences).draw_stalk('fly', [[1, 0]] * len(sentences), labels=['x'] * len(sentences))
+    ax.figure.canvas.draw()
+    assert names(ax) == ['x'] * len(sentences)
+
+
+@pytest.mark.parametrize('bad', [{'point': 'z', 'vectors': []}, {'vectors': [[1]]}, {'labels': ['x']}, {'names': ['a', 'b']}])
+def test_bad_stalk_arguments(bad):
+    with pytest.raises(ValueError):
+        text_sheaf(FLIES).draw_stalk(**{'point': 'fly', 'vectors': FLY_VECTORS, **bad})
