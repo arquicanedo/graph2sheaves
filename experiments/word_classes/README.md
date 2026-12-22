@@ -62,3 +62,33 @@ uv run --with scipy python experiments/word_classes/run.py --controls   # checks
 uv run --with scipy python experiments/word_classes/run.py
 ```
 The corpus is downloaded once into `data/`, which is not in the repository.
+
+## Result (22 December 2026): they help, but do not pass
+
+995 words in 9 classes. All the checks on the test passed. Scores with each method's best weighting:
+
+| Method | Tenth of the corpus | Third | Whole |
+|---|---|---|---|
+| pairs | 44.0% | 56.0% | 62.7% |
+| pairs, sided | 56.4% | 66.9% | 71.5% |
+| **stalk** | 38.7% | 56.9% | **69.7%** |
+| stalk, sided | 44.8% | 62.0% | 73.0% |
+| pairs + stalk | 47.9% | 61.3% | 69.3% |
+| pairs + stalk, sided | 56.6% | 67.8% | 73.9% |
+| chance | 11.0% | 11.0% | 11.0% |
+
+| Comparison on the whole corpus | Points | 95% interval |
+|---|---|---|
+| stalk against pairs | +6.9 | +5.4 to +8.4 |
+| stalk against pairs, sided | -1.9 | -3.5 to -0.3 |
+| pairs + stalk against pairs | +6.6 | +4.7 to +8.4 |
+| pairs + stalk, sided against pairs, sided | +2.3 | +0.7 to +4.0 |
+
+- Keeping connectors together does say more than the projection, which only keeps pairs.
+- Knowing the side of a neighbor is worth more than that, and the library does not record it.
+- With sides, stalks still add something to pairs, but only just over the 2 points required.
+- Stalks need more text. They are behind on a tenth of the corpus and gain faster after that.
+
+Limits: one corpus, one language, sections that are plain word sequences and not parses, and parts of
+speech as the only classes. The intervals cover the choice of words, not the choice of text. All
+numbers are in `results.json`.
