@@ -25,6 +25,13 @@ sheaf.stalks_projection()      # projects back to G
 s = section_from_text('the dog barks')
 glue([s.restrict(['the']), s.restrict(['dog', 'barks'])]).same_as(s)      # True
 
+# In text, a connector knows its side. A stalk counts which connectors occur together.
+dogs = Sheaf()
+dogs.add_sections_from(map(section_from_text, ['the dog barks', 'the dog barks', 'my dog']))
+dogs.pierce('dog')
+dogs.stalks[0].shapes(sides=True)
+# {(('left', 'the'), ('right', 'barks')): 2, (('left', 'my'),): 1}
+
 # The projection counts the seeds over each node and the links over each edge.
 text = Sheaf()
 text.add_sections_from(map(section_from_text, ['fly a kite', 'fly a plane', 'a fly']))

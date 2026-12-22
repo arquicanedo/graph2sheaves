@@ -41,6 +41,9 @@ class Section(nx.Graph):
 
     A seed is a node plus its connectors: the nodes it can link to. A link consumes one
     connector at each end, so a connector is either linked (a neighbor) or open.
+
+    A connector can have a side, 'left' or 'right': where the node it names sits, seen from the
+    seed. Sections made from text have sides, and sections made from graphs do not.
     """
 
     @property
@@ -55,18 +58,39 @@ class Section(nx.Graph):
         if not as_view:
             for _, data in new.nodes(data=True):
                 data['connectors'] = list(data['connectors'])
+                data['sides'] = dict(data['sides'])
         return new
 
-    def add_seed(self, seed, connectors):
+    # sides: connector -> 'left' or 'right', for the connectors that have one
+    def add_seed(self, seed, connectors, sides=None):
         if seed in self:
             raise ValueError('%r is already in the section; use Occurrence for a repeated label' % (seed,))
-        self.add_node(seed, connectors=_unique(connectors))
+        connectors, sides = _unique(connectors), dict(sides or {})
+        for c, side in sides.items():
+            if c not in connectors or side not in ('left', 'right'):
+                raise ValueError('bad side %r for the connector %r of %r' % (side, c, seed))
+        self.add_node(seed, connectors=connectors, sides=sides)
 
-    # Links two seeds if each has an open connector for the other. Returns whether it did.
+    # The side of a connector of a seed, linked or open. None if it has no side.
+    def side(self, seed, connector):
+        return self.nodes[seed]['sides'].get(connector)
+
+    # The germs that a seed connects to, all together: ('barks', 'the') for 'dog' in 'the dog
+    # barks', or (('left', 'the'), ('right', 'barks')) with sides. Seeds with the same shape
+    # can take each other's place.
+    def seed_shape(self, seed, sides=False):
+        connectors = self.get_seed(seed)[1]
+        shape = [(self.side(seed, c), germ_of(c)) if sides else germ_of(c) for c in connectors]
+        return tuple(sorted(shape, key=repr))
+
+    # Links two seeds if each has an open connector for the other, and the two connectors are
+    # not on the same side. Returns whether it did.
     def add_link(self, src, dst):
         src_open = self.nodes[src]['connectors']
         dst_open = self.nodes[dst]['connectors']
         if dst not in src_open or src not in dst_open:
+            return False
+        if self.side(src, dst) is not None and self.side(src, dst) == self.side(dst, src):
             return False
         self.add_edge(src, dst)
         src_open.remove(dst)
@@ -117,13 +141,14 @@ class Section(nx.Graph):
                 cut = [m for m in self.neighbors(n) if m not in keep]
                 part.add_seed(n, self.nodes[n]['connectors'] + cut)
                 part.nodes[n].update((k, v) for k, v in self.nodes[n].items() if k != 'connectors')
+                part.nodes[n]['sides'] = dict(self.nodes[n]['sides'])
         part.add_edges_from((u, v, d) for u, v, d in self.edges(data=True) if u in keep and v in keep)
         return part
 
-    # Same seeds, same links and same open connectors
+    # Same seeds, same links, same open connectors and same sides
     def same_as(self, other):
         def content(s):
-            return ({n: set(c) for n, c in s.nodes(data='connectors')},
+            return ({n: (set(d['connectors']), d['sides']) for n, d in s.nodes(data=True)},
                     {frozenset(e) for e in s.edges()})
         return content(self) == content(other)
 
@@ -149,14 +174,16 @@ class Section(nx.Graph):
 
 
 # Unites sections without adding links. They must agree on their overlaps: a shared seed has
-# the same connectors, and two shared seeds are linked in all the sections or in none.
+# the same connectors and sides, and two shared seeds are linked in all the sections or in none.
 def _unite(sections):
-    seeds, linked = {}, {}
+    seeds, sides, linked = {}, {}, {}
     for s in sections:
         for n in s.nodes():
             connectors = s.get_seed(n)[1]
             if set(seeds.setdefault(n, connectors)) != set(connectors):
                 raise ValueError('sections disagree on the connectors of %r' % (n,))
+            if sides.setdefault(n, s.nodes[n]['sides']) != s.nodes[n]['sides']:
+                raise ValueError('sections disagree on the sides of %r' % (n,))
             for c in connectors:
                 if c in s:
                     is_link = s.has_edge(n, c)
@@ -165,6 +192,7 @@ def _unite(sections):
     union = Section()
     for n, connectors in seeds.items():
         union.add_seed(n, [c for c in connectors if not linked.get((n, c))])
+        union.nodes[n]['sides'] = dict(sides[n])
     union.add_edges_from(pair for pair, is_link in linked.items() if is_link)
     return union, linked
 
@@ -229,13 +257,15 @@ def section_from_text(text):
         nodes.append(token if seen[token] == 1 else Occurrence(token, seen[token]))
     section = Section()
     for i, node in enumerate(nodes):
-        section.add_seed(node, nodes[max(i - 1, 0):i] + nodes[i + 1:i + 2])
+        left, right = nodes[max(i - 1, 0):i], nodes[i + 1:i + 2]
+        section.add_seed(node, left + right, {**dict.fromkeys(left, 'left'), **dict.fromkeys(right, 'right')})
     section.add_links_from(zip(nodes, nodes[1:]))
     return section
 
 
 # Merges seeds into a single one named target. The links and open connectors of the merged
-# seeds move to the target; links between them disappear.
+# seeds move to the target; links between them disappear. So does a side, where two connectors
+# that become one were on different sides.
 def section_quotient(section, seeds, target):
     merged = set(seeds)
     missing = [s for s in merged if s not in section]
@@ -248,8 +278,10 @@ def section_quotient(section, seeds, target):
         return target if n in merged else n
 
     links = [(image(u), image(v)) for u, v in section.edges() if not (u in merged and v in merged)]
-    connectors = {}
+    connectors, seen_sides = {}, defaultdict(set)
     for n in section.nodes():
+        for c in section.get_seed(n)[1]:
+            seen_sides[image(n), image(c)].add(section.side(n, c))
         connectors.setdefault(image(n), []).extend(
             image(c) for c in section.nodes[n]['connectors'] if not (n in merged and c in merged))
     linked = {pair for u, v in links for pair in ((u, v), (v, u))}
@@ -257,6 +289,10 @@ def section_quotient(section, seeds, target):
     for n, open_ in connectors.items():
         quotient.add_seed(n, [c for c in open_ if (n, c) not in linked])
     quotient.add_edges_from(links)
+    for n in quotient.nodes():
+        for c in quotient.get_seed(n)[1]:
+            if len(seen_sides[n, c]) == 1 and None not in seen_sides[n, c]:
+                quotient.nodes[n]['sides'][c] = next(iter(seen_sides[n, c]))
     return quotient
 
 
@@ -276,6 +312,11 @@ class Stalk():
 
     def projection(self):
         return self.projected_germ, _unique(germ_of(c) for _, connectors in self.seeds for c in connectors)
+
+    # How many times each seed shape is in the stalk. The projection merges the shapes into a
+    # single set of connectors, so it cannot tell which ones were together.
+    def shapes(self, sides=False):
+        return Counter(section.seed_shape(seed, sides) for (seed, _), section in zip(self.seeds, self.seed_map))
 
     def is_empty(self):
         return not self.seeds

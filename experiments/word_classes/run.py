@@ -68,18 +68,13 @@ def count_items(texts, targets):
     counts = {kind: defaultdict(Counter) for kind in ('pairs', 'sided pairs', 'stalk', 'sided stalk')}
     for text in texts:
         section = section_from_text(text)
-        nodes = list(section)
-        for i, node in enumerate(nodes):
+        for node in section:
             word = germ_of(node)
-            if word not in targets:
-                continue
-            connectors = [germ_of(c) for c in section.get_seed(node)[1]]
-            left = germ_of(nodes[i - 1]) if i else None
-            right = germ_of(nodes[i + 1]) if i + 1 < len(nodes) else None
-            counts['pairs'][word].update(connectors)
-            counts['stalk'][word][tuple(sorted(connectors))] += 1
-            counts['sided pairs'][word].update((side, w) for side, w in (('L', left), ('R', right)) if w is not None)
-            counts['sided stalk'][word][left, right] += 1
+            if word in targets:
+                for prefix, sides in (('', False), ('sided ', True)):
+                    shape = section.seed_shape(node, sides)
+                    counts[prefix + 'stalk'][word][shape] += 1
+                    counts[prefix + 'pairs'][word].update(shape)
     return {kind: dict(rows) for kind, rows in counts.items()}
 
 

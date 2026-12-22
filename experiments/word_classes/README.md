@@ -27,6 +27,8 @@ Each word gets a vector of counts, and each method counts something else:
 | pairs + stalk, sided | both, with equal weight |
 
 The library's connectors have no side. The sided methods show what is lost by that.
+(They got sides after this test, because of its result. The sided methods now use them, and the
+scores came out the same.)
 
 All methods are treated the same from there: drop what occurs with a single word, weight the counts,
 and compare words by cosine. Two weightings are tried, positive pointwise mutual information (PPMI)

@@ -175,13 +175,15 @@ def test_glue_overlap_leaves_no_stale_connector(diamond):
 
 
 def test_glue_rejects_sections_that_disagree():
+    # Sections without sides, so that it is not the sides that disagree
+    ab, bc = open_subgraph(nx.Graph(['ab'])), open_subgraph(nx.Graph(['bc']))
     with pytest.raises(ValueError):
-        glue([section_from_text('a b'), section_from_text('b c')])
+        glue([ab, bc])
     unlinked = Section()
     unlinked.add_seed('a', ['b'])
     unlinked.add_seed('b', ['a'])
     with pytest.raises(ValueError):
-        glue([section_from_text('a b'), unlinked])
+        glue([ab, unlinked])
     assert glue([unlinked]).same_as(unlinked)
 
 
@@ -209,6 +211,82 @@ def test_join_fails_when_the_link_cannot_be_made(diamond):
     assert join_sections(section_from_text('a b'), section_from_text('b c'), 'a', 'c') is None
     ab, bd = open_subgraph(diamond, ['a', 'b']), open_subgraph(diamond, ['b', 'd'])
     assert join_sections(ab, bd, 'a', 'd') is None
+
+
+# --- Sides
+
+def test_text_gives_sides():
+    s = section_from_text('the dog barks')
+    assert (s.side('dog', 'the'), s.side('dog', 'barks')) == ('left', 'right')
+    assert (s.side('the', 'dog'), s.side('barks', 'dog')) == ('right', 'left')
+    assert open_subgraph(nx.path_graph(2)).side(0, 1) is None
+
+
+def test_link_needs_opposite_sides():
+    def section(a_sees_b, b_sees_a):
+        s = Section()
+        s.add_seed('a', ['b'], {'b': a_sees_b} if a_sees_b else None)
+        s.add_seed('b', ['a'], {'a': b_sees_a} if b_sees_a else None)
+        return s
+    assert section('right', 'left').add_link('a', 'b')
+    assert section('right', None).add_link('a', 'b')
+    s = section('right', 'right')
+    assert not s.add_link('a', 'b')
+    assert s.connectors() == [('a', 'b'), ('b', 'a')]
+
+
+@pytest.mark.parametrize('sides', [{'z': 'left'}, {'b': 'up'}])
+def test_bad_side_is_an_error(sides):
+    with pytest.raises(ValueError):
+        Section().add_seed('a', ['b'], sides)
+
+
+def test_axioms_hold_with_sides():
+    for seed in range(60):
+        rng = random.Random(seed)
+        whole = section_from_text(' '.join(rng.choice('abcd') for _ in range(rng.randint(1, 9))))
+        nodes = list(whole)
+        cover = [rng.sample(nodes, rng.randint(0, len(nodes))) for _ in range(2)]
+        cover.append([n for n in nodes if not any(n in piece for piece in cover)])
+        assert glue([whole.restrict(piece) for piece in cover]).same_as(whole)
+        W = [n for n in cover[0] if rng.random() < .7]
+        assert whole.restrict(cover[0]).restrict(W).same_as(whole.restrict(W))
+
+
+def test_order_makes_a_different_section():
+    assert not section_from_text('a b').same_as(section_from_text('b a'))
+    with pytest.raises(ValueError):
+        glue([section_from_text('a b'), section_from_text('b a')])
+
+
+def test_sides_are_not_shared_between_sections():
+    s = section_from_text('a b')
+    for other in (s.copy(), s.restrict(['a', 'b']), glue([s])):
+        other.nodes['a']['sides'].clear()
+    assert s.side('a', 'b') == 'right'
+
+
+def test_quotient_keeps_a_side_unless_it_is_ambiguous():
+    q = section_quotient(section_from_text('a b c d'), ['b', 'c'], 'x')
+    assert (q.side('x', 'a'), q.side('x', 'd'), q.side('d', 'x')) == ('left', 'right', 'left')
+    q = section_quotient(section_from_text('a b c d'), ['a', 'c'], 'x')
+    assert q.side('b', 'x') is None and q.side('x', 'b') is None
+    assert q.side('d', 'x') == 'left'
+
+
+def test_stalk_shapes_keep_connectors_together():
+    sheaf = text_sheaf(['the dog barks', 'the dog barks', 'barks dog the', 'dog'])
+    sheaf.pierce('dog')
+    stalk = sheaf.stalks[0]
+    assert stalk.shapes() == {('barks', 'the'): 3, (): 1}
+    assert stalk.shapes(sides=True) == {
+        (('left', 'the'), ('right', 'barks')): 2, (('left', 'barks'), ('right', 'the')): 1, (): 1}
+
+
+def test_shape_counts_a_word_that_is_on_both_sides():
+    s = section_from_text('a b a')
+    assert s.seed_shape('b') == ('a', 'a')
+    assert s.seed_shape('b', sides=True) == (('left', 'a'), ('right', 'a'))
 
 
 # --- Open covers
