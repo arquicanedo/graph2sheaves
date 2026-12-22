@@ -94,3 +94,33 @@ The corpus is downloaded once into `data/`, which is not in the repository.
 Limits: one corpus, one language, sections that are plain word sequences and not parses, and parts of
 speech as the only classes. The intervals cover the choice of words, not the choice of text. All
 numbers are in `results.json`.
+
+# Second test: are the groups that the library proposes right?
+
+`Sheaf.propose_groups()` turns the first result into groups. It compares stalks with
+`pairs + stalk, sided`, the best method above, and joins the most similar groups first (average
+linkage) until none are similar enough. Words with too little evidence stay out.
+
+## Settings
+The 2,000 most frequent words with one tag 90% of the time (1,995 after leaving out rare tags) were
+split at random in two halves. The settings were chosen on the first half only:
+
+- `similarity=.1`: a higher cut gives slightly better groups and covers far fewer words.
+- `min_count=30`: with a tenth of the corpus, groups of words seen 5 times or more were 74% right,
+  and of words seen 30 times or more, 80%. More evidence helps more than a stricter cut.
+
+On that half, with the whole corpus, groups were 95% right and covered 52% of the words.
+
+## Rule, set before looking at the unseen half
+A group is graded word by word: the share of the rest of its group with the same tag. The proposals
+**pass** if, on the unseen half, the average is at least 90% and at least 40% of the words are in a
+group. For comparison, groups are made in the same way from `pairs, sided`, with the cut that covers
+as many words, and the tags are shuffled to see what chance gives. Neither changes the verdict.
+
+About half of the words of the unseen half were among the 995 of the first test, which chose the
+method but not these settings.
+
+```
+uv run --with scipy python experiments/word_classes/grouping.py            # first half only
+uv run --with scipy python experiments/word_classes/grouping.py --unseen
+```

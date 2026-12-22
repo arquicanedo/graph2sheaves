@@ -390,8 +390,9 @@ class Sheaf():
     # is per section, so one word can go to different points in different sections.
     def pierce_similar(self, key, list_of_pairs):
         changed = {key}
+        mine = {id(s) for s in self.sections}
         for node, section in list_of_pairs:
-            if not any(section is s for s in self.sections):
+            if id(section) not in mine:
                 raise ValueError('section is not in the sheaf')
             if node not in section:
                 raise ValueError('%r is not in the section' % (node,))
@@ -407,6 +408,41 @@ class Sheaf():
         mysection = Section()
         mysection.add_seed(*stalk.projection())
         return mysection
+
+    # Binds in one stalk over 'key' all the seeds over several points, such as a proposed group
+    def pierce_group(self, key, points):
+        points = set(points)
+        pairs = {}
+        for s in self.sections:
+            for n in s.nodes():
+                pairs.setdefault(self.project(s, n), []).append((n, s))
+        missing = [p for p in points if p not in pairs]
+        if missing:
+            raise ValueError('nothing projects to %r' % missing)
+        if key in pairs and key not in points:
+            raise ValueError('%r is already another point' % (key,))
+        return self.pierce_similar(key, [pair for p in points for pair in pairs[p]])
+
+    # point -> how many times each seed shape is over it. Unlike Stalk.shapes(), connectors are
+    # given by the point they project to, so groups already made count as one connector.
+    def point_shapes(self, sides=True):
+        shapes = defaultdict(Counter)
+        for s in self.sections:
+            for n in s.nodes():
+                shape = [(s.side(n, c), self.project(s, c)) if sides else self.project(s, c)
+                         for c in s.get_seed(n)[1]]
+                shapes[self.project(s, n)][tuple(sorted(shape, key=repr))] += 1
+        return dict(shapes)
+
+    def propose_groups(self, min_count=30, similarity=.1):
+        """Groups of points that occur in the same places, such as ['large', 'small', 'big'].
+
+        Nothing is changed: accept a group with pierce_group('size', group). The surest groups
+        come first, and points without enough evidence are in no group. Lower `min_count` for a
+        small sheaf, at the cost of more mistakes. Needs SciPy.
+        """
+        from sheaves_learning import group_shapes
+        return group_shapes(self.point_shapes(), min_count, similarity)
 
     def germs(self):
         return {germ_of(n) for s in self.sections for n in s.nodes()}

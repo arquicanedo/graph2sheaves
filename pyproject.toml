@@ -14,12 +14,13 @@ dependencies = ["networkx>=2.6"]
 
 [project.optional-dependencies]
 plot = ["matplotlib", "scipy", "graphviz"]
+learn = ["scipy"]
 
 [dependency-groups]
 dev = ["pytest", "matplotlib", "scipy", "graphviz"]
 
 [tool.setuptools]
-py-modules = ["sheaves", "sheaves_drawing"]
+py-modules = ["sheaves", "sheaves_drawing", "sheaves_learning"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

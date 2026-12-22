@@ -8,6 +8,7 @@ This library, inspired by [1], provides the basic functionality to create sheave
 ```
 pip install .          # needs Python 3.9+ and NetworkX 2.6+
 pip install ".[plot]"  # adds drawing
+pip install ".[learn]" # adds propose_groups
 ```
 Run the tests with `uv run pytest`.
 
@@ -31,6 +32,13 @@ dogs.add_sections_from(map(section_from_text, ['the dog barks', 'the dog barks',
 dogs.pierce('dog')
 dogs.stalks[0].shapes(sides=True)
 # {(('left', 'the'), ('right', 'barks')): 2, (('left', 'my'),): 1}
+
+# Words that occur in the same places can be grouped. Nothing changes until you accept a group.
+pets = Sheaf()
+pets.add_sections_from(map(section_from_text, [
+    'the dog barks', 'the cat barks', 'my dog sleeps', 'my cat sleeps', 'the rain in spain']))
+pets.propose_groups(min_count=2)       # [['barks', 'sleeps'], ['the', 'my'], ['dog', 'cat']]
+pets.pierce_group('animal', ['dog', 'cat'])
 
 # The projection counts the seeds over each node and the links over each edge.
 text = Sheaf()

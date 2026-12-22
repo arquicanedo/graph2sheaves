@@ -180,7 +180,7 @@ def controls():
               'pairs %.0f%%, stalk %.0f%% (chance 49%%)' % (100 * scores['pairs'], 100 * scores['stalk']))
 
 
-def pick_targets(sentences):
+def pick_targets(sentences, count=TARGETS):
     seen = defaultdict(Counter)
     for sentence in sentences:
         for word, tag in sentence:
@@ -190,7 +190,7 @@ def pick_targets(sentences):
         tag, n = by_tag.most_common(1)[0]
         if tag not in ('.', 'X') and n >= PURITY * sum(by_tag.values()):
             pure[word] = tag
-            if len(pure) == TARGETS:
+            if len(pure) == count:
                 break
     size = Counter(pure.values())
     chosen = [(w, t) for w, t in pure.items() if size[t] > NEAREST]
