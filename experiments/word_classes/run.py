@@ -19,6 +19,8 @@ from sheaves import germ_of, section_from_text
 SOURCES = {
     'brown.zip': ('https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/brown.zip',
                   '9b275f9b3b95d7bd66ccfb7cd259f445a13bbe5d1f4107aba09fd3e8364bafa6'),
+    'wordnet.zip': ('https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip',
+                    'cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59'),
     'en-brown.map': ('https://raw.githubusercontent.com/slavpetrov/universal-pos-tags/master/en-brown.map',
                      '572adfd9c6f3d2ddfc1051b284daac527eb5593a0854cc9f1486168bddd1cbd0'),
 }

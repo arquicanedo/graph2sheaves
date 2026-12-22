@@ -140,3 +140,45 @@ uv run --with scipy python experiments/word_classes/grouping.py --unseen
 - Adjectives and adverbs are the weakest large classes, 85% and 87%. Sided pairs get 65% and 81%.
 
 The numbers are in `grouping.json`.
+
+# Third test: do stalks see meaning that word pairs miss?
+
+In the second test stalks tied with sided pairs, but parts of speech cannot tell {minutes, months}
+from {minutes, house}. WordNet can: it puts every sense of a word in a category of meaning, such as
+time, body or person for nouns, and motion or perception for verbs.
+
+## Labels
+All the nouns and verbs that the second test would accept (one tag 90% of the time, seen 30 times or
+more). The category of a word is the one that holds most of its uses in WordNet's own counts, for the
+word or its base form (`minutes` counts as `minute`). It needs more than half of the uses, otherwise
+the word is left out as ambiguous. Categories with fewer than 10 words are left out, and so is
+`noun.Tops`, which holds unrelated general words.
+
+## Score
+For each word, the share of its 5 nearest words with its category. Nouns are compared only with nouns
+and verbs with verbs, so that parts of speech do not help. Forms of the same word (`rate`, `rates`) are
+not compared. The score is averaged within each category and then over the categories. Using nearest
+words and not groups gives every method the same number of answers.
+
+## Methods
+- **library**: the similarity that `propose_groups` uses, as it is.
+- `pairs, sided`: the method that tied in the second test, with the better of its two weightings.
+- For context: `pairs`, `stalk, sided`, and pairs that look further, two words to each side with their
+  position, or five words to each side without it.
+
+## Rule, set before scoring
+The difference is `library` minus `pairs, sided`, with a 95% bootstrap interval over words.
+- **Pass**: at least 2 points, and the interval is above zero.
+- **Fail**: the whole interval is below 2 points.
+- **Undecided**: anything else.
+
+If pairs that look further beat the library, a pass only says that whole places hold more than single
+neighbors. It would not make stalks the best tool for meaning. The scores for 1 and 10 nearest words, and
+for the groups that the library proposes, are reported and do not change the verdict.
+
+The test stops if shuffled categories do not score near chance.
+
+```
+uv run --with scipy python experiments/word_classes/meaning.py --labels   # labels only, no scores
+uv run --with scipy python experiments/word_classes/meaning.py
+```
