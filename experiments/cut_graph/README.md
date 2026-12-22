@@ -49,6 +49,7 @@ Settings (pieces, and how far to trust small counts) are chosen on half of the n
 uv run --with scipy python experiments/cut_graph/control.py --unseen
 uv run --with scipy python experiments/cut_graph/predict.py --unseen
 uv run --with scipy python experiments/cut_graph/related.py
+uv run --with scipy --with matplotlib python experiments/cut_graph/diagram.py
 ```
 
 ## Result (22 December 2026): the cut helps, and the graph is not needed for this
@@ -78,6 +79,8 @@ finer than the senses of a dictionary, closer to subjects or habits of use.
 Guessing the word itself (`--words`) ends the same way: 0.022 bits saved, 51.6% right of two.
 
 ## How the pieces relate: `fly`
+![The stalk of fly, its cut in three, and the neighbours that the pieces share](cut_of_fly.png)
+
 `related.py` cuts `fly` in three, as in `../word_senses`, with each word linked to the next.
 
 | Pieces | Links to the same neighbours | If filled at random | Closeness of mean vectors |
