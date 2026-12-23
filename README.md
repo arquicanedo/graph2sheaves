@@ -95,7 +95,7 @@ In this example, every sentence represents a section in a sheaf. For every germ 
 ## Sheaves from Singapore Metro (Simplified)
 Sections can represent metro lines where germs are the individual stations. The full Singapore MRT lines looks as follows:
 
-![SingaporeMRT](https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Singapore_MRT_and_LRT_System_Map.svg/1800px-Singapore_MRT_and_LRT_System_Map.svg.png)
+![SingaporeMRT](https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Singapore_MRT_and_LRT_System_Map.svg/1920px-Singapore_MRT_and_LRT_System_Map.svg.png)
 
 The simplified Singapore MRT red, green, blue, purple, and orange lines is:
 ```
